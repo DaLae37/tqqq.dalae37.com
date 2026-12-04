@@ -45,7 +45,14 @@ test("public summary and portfolio retain actual upstream values without demo la
   await page.goto("/portfolio");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("보유 현황");
   await expect(page.locator(".data-error")).toHaveCount(0);
+  const holding = page.getByRole("row").filter({ has: page.getByText("SPYM", { exact: true }) });
+  await expect(holding).toContainText("마지막 입고 확인");
+  await expect(holding.locator("time")).toHaveAttribute("datetime", "2026-11-10T17:30:00Z");
+  await expect(holding.locator("time")).toContainText("02:30:00 KST");
+  await expect(page.getByRole("cell", { name: /현재 사이클 기준 단가/ })).toContainText("54.23 USD");
   await page.goto("/strategy");
+  await expect(page.locator(".strategy-panel")).toContainText("기존 주문의 접수·체결 여부 확인 중");
+  await expect(page.locator(".strategy-panel dt").filter({ hasText: "현재 사이클 기준 단가" }).locator("..")).toContainText("54.23 USD");
   const evidence = page.locator(".strategy-guide .panel").last();
   await expect(evidence).toContainText("530.12 USD");
   await expect(evidence).toContainText("520.2 USD");
@@ -54,10 +61,17 @@ test("public summary and portfolio retain actual upstream values without demo la
 });
 
 test("Engine distinguishes read API readiness from trading module readiness", async ({ page }) => {
+  await page.route("https://s3.tradingview.com/**", (route) => route.abort());
+  await page.goto("/");
+  const reference = page.locator(".strategy-reference");
+  await expect(reference).toContainText("기존 주문의 접수·체결 여부 확인 중");
+  await expect(reference).toContainText("이 평가의 기준선은 참고용입니다.");
   await page.goto("/engine");
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("PAUSE");
   await expect(page.locator(".engine-strip > .status-badge")).toHaveAttribute("data-tone", "paused");
   await expect(page.getByRole("heading", { name: "모듈별 현재 상태" })).toBeVisible();
+  const observation = page.locator(".health-list > div").filter({ has: page.getByText("마지막 관찰에서 확인할 항목", { exact: true }) });
+  await expect(observation).toContainText("기존 주문의 접수·체결 여부 확인 중");
   const health = page.locator(".health-list > div").filter({ has: page.locator("dt", { hasText: "읽기 API 준비" }) });
   await expect(health).toContainText("정상");
   const readApi = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "읽기 API", exact: true }) });
@@ -111,6 +125,21 @@ test("external order detail resolves encoded IDs from links and direct navigatio
     await page.goto(url);
     await expect(page.getByText(id, { exact: true })).toBeVisible();
   }
+});
+
+test("rejected orders show review only when the linked signal confirms it", async ({ page }) => {
+  await page.goto("/trades/demo-order-6");
+  await expect(page.locator(".panel-heading .state-rejected")).toHaveText("주문 거절");
+  await expect(page.getByText("상위 주문", { exact: true }).locator("..")).toContainText("demo-order-18");
+  await expect(page.getByText("연결 신호", { exact: true }).locator("..")).toContainText("demo-signal-18");
+  const signalState = page.getByText("신호 상태", { exact: true }).locator("..");
+  await expect(signalState).toContainText("검토 필요");
+  await expect(page.getByText(/엔진이 주문 재전송을 보류/)).toBeVisible();
+
+  await page.goto("/trades/demo-order-13");
+  await expect(page.locator(".panel-heading .state-rejected")).toHaveText("주문 거절");
+  await expect(signalState).toContainText("확인되지 않음");
+  await expect(page.getByText(/엔진이 주문 재전송을 보류/)).toHaveCount(0);
 });
 
 test("empty trade filters remain explicit", async ({ page }) => {

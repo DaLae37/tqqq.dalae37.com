@@ -22,7 +22,8 @@ export function threshold(sma: string | null | undefined, buffer: string | null 
 }
 export const stateLabels: Record<string, string> = {
   FILLED: "체결 완료", PARTIALLY_FILLED: "부분 체결", PARTIAL: "부분 체결", CANCEL_PENDING: "취소 요청 중",
-  CANCELLED: "취소 완료", UNKNOWN: "미확정", REJECTED: "거부", ORDER_PENDING: "주문 대기", PENDING: "주문 대기", READY: "준비",
+  CANCELLED: "취소 완료", UNKNOWN: "미확정", REJECTED: "주문 거절", REVIEW_REQUIRED: "검토 필요",
+  ORDER_PENDING: "주문 대기", PENDING: "주문 대기", READY: "준비",
   REGULAR: "정규장", PRE_MARKET: "프리마켓", AFTER_MARKET: "애프터마켓", CLOSED: "휴장 / 장 종료",
   SMA_BUY: "SMA 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
   SPYM_ACCUMULATE: "SPYM 적립", TAX_SELL: "절세 매도", TAX_REBUY: "절세 재매수",

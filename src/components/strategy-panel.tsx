@@ -1,10 +1,12 @@
 import { PreciseDecimal as Decimal } from "@/lib/decimal";
 import type { Overview } from "@/lib/contracts";
 import { label, money, percent, time } from "@/lib/format";
+import { assessmentWait } from "@/lib/execution-wait";
 
 export function StrategyPanel({ data }: { data: Overview }) {
   const status = data.status.data;
   const assessment = status?.assessment;
+  const wait = assessmentWait(assessment);
   const cycle = data.portfolio.data?.portfolio?.cycle;
   const currentVersion = data.versions.data?.items.find((item) => item.strategy_version === status?.strategy_version && !item.deactivated_at);
   const config = currentVersion?.config_snapshot;
@@ -16,7 +18,7 @@ export function StrategyPanel({ data }: { data: Overview }) {
     <dl className="compact-list"><div><dt>현재 매수 / 매도 완충</dt><dd>{percent(assessment?.trend_buffer?.buy)} / {percent(assessment?.trend_buffer?.sell)}</dd></div>
       <div><dt>완충 확대 만료</dt><dd>{time(assessment?.trend_buffer?.expires_at)}</dd></div>
       <div><dt>TQQQ 사이클</dt><dd>{cycle ? <span title={cycle.id}>{cycle.id}</span> : "없음 / 미제공"}</dd></div>
-      <div><dt>최초 매수 체결 기준가</dt><dd>{money(cycle?.entry_price)}</dd></div>
+      <div><dt>현재 사이클 기준 단가</dt><dd>{money(cycle?.entry_price)}</dd></div>
       <div><dt>현재 잔여 수량</dt><dd>{cycle ? `${cycle.remaining}주` : "제공되지 않음"}</dd></div>
       <div><dt>SPYM 배정 예산</dt><dd>{money(budget)}</dd></div></dl>
     <p className="small-title">분할 익절 진행</p>
@@ -26,6 +28,7 @@ export function StrategyPanel({ data }: { data: Overview }) {
       return <div key={step.threshold} className={completed ? "step-complete" : ""}><span>+{percent(step.threshold)}</span><small>{!cycle ? "사이클 없음 / 미제공" : completed ? "완료" : unavailable ? "실행 불가" : "대기"}</small><small>잔량의 {percent(step.fraction)}</small></div>;
     }) ?? <p className="muted">현재 전략 설정 미제공</p>}</div>
     <p className="footnote">단계 완료는 목표 수량의 실제 체결 기준입니다. 예산은 사용 가능일 전 금액을 포함한 배정 잔액입니다.</p>
-    {assessment?.requirements?.length ? <p className="notice">필요 조건: {assessment.requirements.join(", ")}</p> : null}
+    {wait ? <p className="notice"><strong>{wait.title}</strong> · {wait.detail}</p>
+      : assessment?.requirements?.length ? <p className="notice">엔진이 전략 평가에 필요한 조건을 확인하고 있습니다.</p> : null}
   </aside>;
 }

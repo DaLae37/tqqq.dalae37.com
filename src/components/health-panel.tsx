@@ -1,10 +1,12 @@
 import type { Overview, Status } from "@/lib/contracts";
 import { time } from "@/lib/format";
+import { assessmentWait } from "@/lib/execution-wait";
 import { DataState } from "@/components/data-state";
 import { StatusBadge, modeTone, type StatusTone } from "@/components/status-badge";
 
 export function HealthPanel({ data }: { data: Overview }) {
   const status = data.status.data;
+  const wait = assessmentWait(status?.assessment);
   function state(value: boolean | undefined) { return <StatusBadge tone={value == null ? "neutral" : value ? "healthy" : "error"}>{value == null ? "확인 불가" : value ? "정상" : "준비되지 않음"}</StatusBadge>; }
   function enabled(value: boolean | undefined) { return <StatusBadge tone={value == null ? "neutral" : value ? "active" : "paused"}>{value == null ? "확인 불가" : value ? "활성" : "비활성"}</StatusBadge>; }
   function error(value: string | null | undefined) { return <span className={value ? "health-error" : "muted"}>{value ?? (status ? "없음" : "확인 불가")}</span>; }
@@ -33,6 +35,7 @@ export function HealthPanel({ data }: { data: Overview }) {
     ["마지막 시작 오류", error(status?.last_start_error), diagnostic(status?.last_start_error_details)],
     ["마지막 거래 루프 오류", <span className={status?.last_worker_error_details ? "health-error" : "muted"}>{diagnostic(status?.last_worker_error_details)}</span>, "복구 후에도 마지막 실패를 보존할 수 있음"],
   ];
+  if (wait) rows.push([wait.title, wait.detail, time(status?.last_evaluation_at)]);
   return <section className="panel health-panel"><div className="panel-heading"><div><p className="eyebrow">ENGINE HEALTH</p><h2>연결 상태와 실행 상태</h2></div><span className="badge">조회 전용</span></div>
     <p className="notice">읽기 API 준비와 메리츠 연결·주문 가능 상태는 별개입니다. start 모드에서도 개별 모듈이 차단될 수 있습니다. 웹 서버 상태는 별도 /healthz로 확인합니다.</p>
     <dl className="health-list">{rows.map(([name, value, source]) => <div key={name}><dt>{name}</dt><dd>{value}</dd><dd className="muted">{source}</dd></div>)}</dl>

@@ -12,7 +12,9 @@ const config = {
 };
 const statuses = ["FILLED", "PARTIALLY_FILLED", "CANCEL_PENDING", "CANCELLED", "UNKNOWN", "REJECTED", "ORDER_PENDING"];
 const orders = Array.from({ length: 24 }, (_, index) => ({
-  id: index === 0 ? "external:00000000-0000-5000-8000-000000000001:order" : `demo-order-${index + 1}`, parent_id: `demo-signal-${index + 1}`, symbol: index % 3 === 2 ? "SPYM" : "TQQQ",
+  id: index === 0 ? "external:00000000-0000-5000-8000-000000000001:order" : `demo-order-${index + 1}`,
+  parent_id: index === 5 ? "demo-order-18" : `demo-signal-${index + 1}`,
+  signal_key: index === 5 ? "demo-signal-18" : undefined, symbol: index % 3 === 2 ? "SPYM" : "TQQQ",
   reason: index % 3 === 2 ? index % 2 ? "TAX_SELL" : "SPYM_BUY" : index % 2 === 0 ? "SMA_BUY" : "TAKE_PROFIT",
   side: index % 2 === 0 ? "BUY" : "SELL", quantity: 10, filled_quantity: index % 7 === 0 ? 10 : index % 7 === 1 ? 4 : 0,
   signal_price: index % 2 === 0 && index % 3 !== 2 ? "530.1200000000" : "62.4100000000", actual_price: index % 7 < 2 ? "62.4100000000" : null,
@@ -59,7 +61,7 @@ const fixtures: Record<Resource, unknown> = {
       decision: { status: "ready", reason: null, blocked_by: [], last_check_at: mockAt, last_success: mockAt, last_error_details: null },
       orders: { status: "blocked", reason: "operator_pause", blocked_by: [], last_check_at: mockAt, last_success: null, last_error_details: null },
     },
-    assessment: { status: "evaluated", session: "REGULAR", close_count: 200, signals_persisted: false,
+    assessment: { status: "setup_required", requirements: ["order_unresolved"], session: "REGULAR", close_count: 200, signals_persisted: false,
       // Engine read-only snapshot, exercised only in isolated tests.
       trend_reference: { status: "ready", reason: null, signal_symbol: "QQQ", trade_symbol: "TQQQ",
         evaluated_at: mockAt, source_day: "2026-11-12", sma_period: 200, close_count: 200, close_confirmed: true,
@@ -73,6 +75,7 @@ const fixtures: Record<Resource, unknown> = {
     portfolio: { tqqq: 86, spym: 20, trading_cash: "1000.0000000000", profit_cash: "220.5000000000",
       tax_cash: "0.0000000000", funding_debit: "0.0000000000", integrated_orderable: "3200.0000000000",
       spym_lots: [{ fill_id: "demo-fill-1", available_day: "2026-11-13", amount: "200.0000000000" }],
+      spym_transfer_confirmed_at: "2026-11-10T17:30:00Z",
       cycle: { id: "demo-cycle-001", strategy_version: "1.3", opened_at: "2026-10-31T15:00:00Z",
         entry_price: "54.2300000000", initial_quantity: 100, remaining: 86,
         completed: ["0.10"], unavailable: [], stage_fills: { "0.10": 10, "0.25": 4 } } },
@@ -80,8 +83,10 @@ const fixtures: Record<Resource, unknown> = {
       orderable: "3200.0000000000", equity: "8023.7600000000", currency: "USD", tqqq: 86, spym: 20 } },
   },
   orders: { items: orders, limit: 100, offset: 0 },
-  signals: { items: [{ ...orders[0], id: "demo-signal-1", symbol: "TQQQ", reason: "SMA_BUY", side: "BUY",
-    status: "READY", signal_symbol: "QQQ", filled_quantity: 0, actual_price: null }], limit: 100, offset: 0 },
+  signals: { items: [
+    { ...orders[0], id: "demo-signal-1", parent_id: null, status: "READY", filled_quantity: 0, actual_price: null },
+    { ...orders[17], id: "demo-signal-18", parent_id: null, status: "REVIEW_REQUIRED", filled_quantity: 0, actual_price: null },
+  ], limit: 100, offset: 0 },
   fills: { items: events.filter((event) => event.event_type === "FILL"), limit: 100, offset: 0 },
   "order-events": { items: events, limit: 100, offset: 0 },
   "open-orders": { items: orders.filter((order) => ["ORDER_PENDING", "PARTIALLY_FILLED", "CANCEL_PENDING", "UNKNOWN"].includes(order.status)), limit: 100, offset: 0 },

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isKnownWaitReason } from "./execution-wait.ts";
 
 const text = z.string().max(500);
 const decimal = z.string().max(80).regex(/^-?\d+(?:\.\d+)?$/);
@@ -51,6 +52,7 @@ export const statusSchema = z.object({
     status: maybeText, session: maybeText, requirements: z.array(text).optional(),
     trend: signal.nullish(), take_profit: signal.nullish(), close_count: integer.optional(),
     signals_persisted: z.boolean().optional(),
+    execution_wait_reason: text.refine(isKnownWaitReason).nullish().catch(undefined),
     trend_reference: trendReferenceSchema.nullish(), modules,
     trend_buffer: z.object({ buy: decimal, sell: decimal, steps: integer, expires_at: timestamp.nullish() }).optional(),
     funding: z.object({ mode: maybeText, cash: maybeDecimal, settled_cash: maybeDecimal, orderable: maybeDecimal,
@@ -75,6 +77,7 @@ export const portfolioSchema = z.object({
     tqqq: integer, spym: integer, trading_cash: decimal, profit_cash: decimal, tax_cash: decimal,
     funding_debit: decimal.optional(), integrated_orderable: maybeDecimal,
     spym_lots: z.array(z.object({ fill_id: text, available_day: text, amount: decimal })),
+    spym_transfer_confirmed_at: timestamp.nullish(),
     cycle: cycleSchema.nullish(), trend_buffer_steps: integer.optional(), trend_buffer_expires_at: timestamp.nullish(),
   }).optional(),
   daily_snapshots: z.record(z.string(), snapshotSchema).optional(),

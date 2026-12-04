@@ -22,21 +22,32 @@ test("all pages and RSC are public, missing data stays empty and demo routes are
   expect(await response.json()).toMatchObject({ source: "disabled", data: null, error: "not_configured" });
 });
 
-test("official widget switches symbols and follows the site theme without engine data", async ({ page }) => {
+test("Market stacks all three official charts in order and follows the site theme without engine data", async ({ page }) => {
   await page.goto("/market");
-  await expect(page.getByTitle("TQQQ 시세 — TradingView 공식 위젯")).toBeVisible();
-  const config = () => page.locator(`script[src="${widgetScript}"]`).textContent().then((value) => JSON.parse(value!));
-  expect(await config()).toMatchObject({ symbol: "NASDAQ:TQQQ", interval: "D", allow_symbol_change: false });
-  await page.getByRole("button", { name: "QQQ", exact: true }).click();
-  await expect(page.getByTitle("QQQ 시세 — TradingView 공식 위젯")).toBeVisible();
-  expect(await config()).toMatchObject({ symbol: "NASDAQ:QQQ" });
-  await page.getByRole("button", { name: "SPYM", exact: true }).click();
-  await expect(page.getByTitle("SPYM 시세 — TradingView 공식 위젯")).toBeVisible();
-  expect(await config()).toMatchObject({ symbol: "AMEX:SPYM" });
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect.poll(async () => (await config()).theme).toBe("dark");
-  expect(await page.locator(".chart-panel iframe").count()).toBe(1);
-  expect(JSON.stringify(await config())).not.toMatch(/token|orders|signals|fills|8023/);
+  const symbols = ["NASDAQ:TQQQ", "NASDAQ:QQQ", "AMEX:SPYM"];
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme });
+    for (const symbol of symbols) {
+      const ticker = symbol.split(":")[1];
+      const chart = page.getByRole("region", { name: ticker, exact: true });
+      await expect(chart.getByTitle(`${ticker} 시세 — TradingView 공식 위젯`)).toBeVisible();
+      const script = chart.locator(`script[src="${widgetScript}"]`);
+      await expect.poll(async () => JSON.parse((await script.textContent())!)).toMatchObject({
+        symbol, interval: "D", allow_symbol_change: false, theme,
+      });
+      await expect(script).not.toHaveText(/token|orders|signals|fills|8023/);
+    }
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const frames = page.locator(".chart-panel iframe");
+    await expect(frames).toHaveCount(3);
+    const rects = await frames.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+    for (let i = 1; i < rects.length; i++) {
+      expect(rects[i].top).toBeGreaterThan(rects[i - 1].bottom);
+      expect(rects[i].left).toBe(rects[0].left);
+    }
+  }
   await expect(page.locator("footer").getByRole("link", { name: "TradingView", exact: true })).toBeVisible();
 });
 
@@ -62,6 +73,7 @@ for (const width of [1440, 768, 390, 320]) {
     const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
     await expect(page.getByTitle("TQQQ 시세 — TradingView 공식 위젯")).toBeVisible();
+    await expect(page.locator(".chart-panel iframe")).toHaveCount(1);
     await expect(page).toHaveTitle("200TQQQ");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("TQQQ 200d MA Strategy Dashboard");
     await expect(page.locator(".site-header")).not.toContainText("TQQQ 200d MA Strategy Dashboard");

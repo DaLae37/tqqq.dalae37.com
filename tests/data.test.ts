@@ -41,6 +41,18 @@ test("money keeps original precision, unknown values stay unknown", () => {
   assert.equal(threshold("510.0000000001", "0.02", "BUY"), "520.200000000102");
   assert.equal(threshold("9007199254740993.1234567890", "0.02", "BUY"), "9187343239835812.98592592478");
 });
+test("portfolio publishes the optional SPYM confirmation time and omits transfer receipts", () => {
+  const fixture = resourceSchemas.portfolio.parse(mockResource("portfolio"));
+  const { spym_transfer_confirmed_at, ...legacy } = fixture.portfolio!;
+  assert.ok(spym_transfer_confirmed_at);
+  for (const stamp of [undefined, null, spym_transfer_confirmed_at]) {
+    const input = { ...legacy, applied_spym_transfers: { "test-receipt": "private" },
+      ...(stamp === undefined ? {} : { spym_transfer_confirmed_at: stamp }) };
+    const { portfolio } = resourceSchemas.portfolio.parse({ portfolio: input });
+    assert.equal(portfolio?.spym_transfer_confirmed_at, stamp);
+    assert.doesNotMatch(JSON.stringify(portfolio), /applied_spym_transfers|test-receipt|private/);
+  }
+});
 test("fills deduplicate by order and execution, never cumulative quantity", () => {
   const events = resourceSchemas["order-events"].parse(mockResource("order-events")).items;
   const fill = events.find((item) => item.event_type === "FILL")!;

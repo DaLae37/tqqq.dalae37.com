@@ -9,8 +9,8 @@ export function PortfolioPanel({ data, ledger }: { data: Overview; ledger: Resou
   const funding = data.status.data?.assessment?.funding;
   return <div className="page-sections">
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">POSITIONS</p><h2>보유 종목</h2></div></div><div className="table-scroll"><table><thead><tr><th>종목</th><th>장부 수량</th><th>매입 기준</th><th>평가금액 / 평가손익</th></tr></thead><tbody>
-      <tr><td><strong>TQQQ</strong></td><td>{portfolio?.tqqq ?? "—"}주</td><td>{money(portfolio?.cycle?.entry_price)}<small>현재 사이클의 최초 매수 가중평균</small></td><td>제공되지 않음</td></tr>
-      <tr><td><strong>SPYM</strong></td><td>{portfolio?.spym ?? "—"}주</td><td>평균 매입 단가 미제공</td><td>제공되지 않음</td></tr>
+      <tr><td><strong>TQQQ</strong></td><td>{portfolio?.tqqq ?? "—"}주</td><td>{money(portfolio?.cycle?.entry_price)}<small>현재 사이클 기준 단가</small></td><td>제공되지 않음</td></tr>
+      <tr><td><strong>SPYM</strong></td><td>{portfolio?.spym ?? "—"}주<small>마지막 입고 확인 {portfolio?.spym_transfer_confirmed_at ? <time dateTime={portfolio.spym_transfer_confirmed_at}>{time(portfolio.spym_transfer_confirmed_at)} KST</time> : "미제공"}</small></td><td>평균 매입 단가 미제공</td><td>제공되지 않음</td></tr>
     </tbody></table></div><p className="footnote">엔진 장부 수량은 /v1/portfolio 기준입니다. 증권사 잔고의 종목별 평가 필드는 현재 API에 없습니다.</p></section>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">CASH & ALLOCATION</p><h2>자금별 잔액</h2></div><span className="badge">{funding?.mode ?? snapshot?.funding_mode ?? "모드 미제공"}</span></div>
       <dl className="health-list">{[

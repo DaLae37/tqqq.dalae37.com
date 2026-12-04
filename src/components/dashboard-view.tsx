@@ -56,7 +56,9 @@ export async function DashboardView({ segments }: { segments: string[] }) {
       else {
         const related = events.filter((event) => event.trade_id === order.id);
         const fills = uniqueFills(related);
-        const parent = orders.find((item) => item.id === order.parent_id) ?? signals.find((item) => item.id === order.parent_id);
+        const parentOrder = orders.find((item) => item.id === order.parent_id);
+        const signalKey = order.signal_key ?? parentOrder?.signal_key;
+        const signal = signals.find((item) => item.id === (signalKey ?? parentOrder?.parent_id ?? order.parent_id));
         content = <div className="page-sections"><Link className="text-link" href={`${base}/trades`}>← 거래 이력</Link>
           <section className="panel"><div className="panel-heading"><div><p className="eyebrow">ORDER DETAIL</p><h2>{order.symbol} / {order.side === "BUY" ? "매수" : "매도"}</h2></div><span className={`badge state-${order.status.toLowerCase()}`}>{label(order.status)}</span></div>
             <dl className="health-list">{[
@@ -64,11 +66,15 @@ export async function DashboardView({ segments }: { segments: string[] }) {
               ["유형 / 지정가", `${order.order_type ?? "미제공"} / ${money(order.limit_price)}`],
               ["주문 / 체결 수량", `${order.quantity ?? "미제공"} / ${order.filled_quantity}주`], ["평균 체결 단가", money(order.actual_price)],
               ["생성 / 최종 변경", `${time(order.created_at)} / ${time(order.updated_at)} KST`], ["전략 버전", order.strategy_version ?? "미제공"],
-              ["상위 주문 또는 신호", `${order.parent_id ?? "없음"}${parent ? ` / ${label(parent.reason)} / ${label(parent.status)}` : ""}`],
+              ...(order.parent_id && order.parent_id !== (signalKey ?? signal?.id) ? [[parentOrder ? "상위 주문" : "상위 기록",
+                parentOrder ? `${parentOrder.id} / ${label(parentOrder.reason)} / ${label(parentOrder.status)}` : order.parent_id]] : []),
+              ["연결 신호", signal ? `${signal.id} / ${label(signal.reason)}` : signalKey ?? "확인되지 않음"],
+              ["신호 상태", signalsResult.error ? "신호 조회 실패" : !signal && signalsResult.truncated ? "최근 2,000개 신호에서 확인되지 않음" : label(signal?.status)],
               ["신호 거래일 / 신호 가격", `${order.source_day ?? "미제공"} (미국) / ${money(order.signal_price)} (${order.signal_symbol ?? "종목 미제공"})`],
             ].map(([name, value]) => <div key={name}><dt>{name}</dt><dd className="mono">{value}</dd></div>)}</dl>
             {order.status === "UNKNOWN" && <p className="notice">미확정 주문입니다. 체결 완료 또는 주문 실패로 간주하지 않습니다.</p>}
             {order.status === "CANCEL_PENDING" && <p className="notice">취소 요청 상태입니다. 취소 완료 전에는 기존 주문이 살아 있을 수 있습니다.</p>}
+            {signal?.status === "REVIEW_REQUIRED" && <p className="notice">이 신호는 검토가 필요해 엔진이 주문 재전송을 보류했습니다.</p>}
           </section>
           <section className="panel"><div className="panel-heading"><div><p className="eyebrow">EXECUTIONS</p><h2>확인된 개별 체결</h2></div></div><div className="table-scroll"><table><thead><tr><th>체결 시각 KST</th><th>체결 수량</th><th>체결 단가</th><th>비용</th><th>체결 ID</th></tr></thead><tbody>{fills.map((event) => <tr key={event.event_id}><td>{time(event.occurred_at)}</td><td>{event.fill_quantity}주</td><td>{money(event.fill_price)}</td><td>{event.fee_currency ? <>{money(event.fee_amount, event.fee_currency)}{event.fee_source === "CONFIGURED_RATE" && <small> (설정 기준 계산)</small>}</> : "미제공"}</td><td className="mono">{event.broker_execution_id}</td></tr>)}</tbody></table></div>{!fills.length && <EmptyState title="확인된 체결 없음" />}</section>
           <section className="panel"><div className="panel-heading"><div><p className="eyebrow">EVENT TIMELINE</p><h2>주문 이벤트</h2></div></div>{eventsResult.truncated && <p className="notice">최신 2,000개 이벤트 범위입니다. 이 주문의 이전 이벤트가 포함되지 않을 수 있습니다.</p>}

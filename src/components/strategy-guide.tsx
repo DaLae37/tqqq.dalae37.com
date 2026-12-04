@@ -51,8 +51,9 @@ export function StrategyGuide({ data }: { data: Overview }) {
     </section>
     <section className="panel"><div className="panel-heading"><h2>정규장 분할 익절</h2></div>
       <div className="strategy-copy">
-        <p><strong>사이클 최초 TQQQ 매수의 실제 가중평균 체결 단가</strong>를 기준으로 정규장 현재가 수익률을 판단합니다.</p>
-        <p>최초 매수 처리가 끝나기 전에는 익절하지 않습니다.</p>
+        <p>정규장 TQQQ 현재가를 <strong>현재 사이클 기준 단가</strong>와 비교해 익절 단계를 판단합니다.</p>
+        <p>첫 매수 주문의 실제 체결 수량과 가격으로 가중평균 단가를 구합니다. 첫 매수 처리가 끝나야 익절을 시작합니다.</p>
+        <p>같은 계좌에서 직접 TQQQ를 추가 매수하면 엔진은 체결을 확인한 뒤, 남은 보유분과 새로 산 주식의 단가를 수량에 따라 가중평균합니다. 기존 익절 단계의 기록은 유지합니다.</p>
       </div>
       <div className="table-scroll"><table><thead><tr><th>수익률 이상</th><th>실제 잔여 수량의 매도 비율</th></tr></thead><tbody>{[["+10%", "10%"], ["+25%", "10%"], ["+50%", "10%"], ["+100%", "50%"], ["+200%", "50%"], ["이후 +100%마다", "50%"]].map(([gain, fraction]) => <tr key={gain}><td>{gain}</td><td>{fraction}</td></tr>)}</tbody></table></div>
       <ul className="strategy-points">

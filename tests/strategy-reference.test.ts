@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resourceSchemas, type Overview } from "../src/lib/contracts.ts";
 import { strategyReference } from "../src/lib/strategy-reference.ts";
+import { assessmentWait } from "../src/lib/execution-wait.ts";
 import { mockResource } from "./fixtures.ts";
 
 function overview(): Overview {
@@ -12,6 +13,22 @@ function overview(): Overview {
     annual: result(resourceSchemas["annual-pnl"].parse(mockResource("annual-pnl"))),
     live: result({ ok: true }), ready: result({ ok: true }) };
 }
+
+test("a reported hold is distinct from a setup requirement or an ordinary observation", () => {
+  const status = overview().status.data!;
+  function read(assessment: object) {
+    return resourceSchemas.status.parse({ ...status, assessment }).assessment;
+  }
+  const held = read({ status: "ORDER_UNRESOLVED", execution_wait_reason: "order_unresolved", signals_persisted: false });
+  assert.equal(held?.execution_wait_reason, "order_unresolved");
+  assert.deepEqual(assessmentWait(held), { title: "마지막 평가의 주문 보류 사유", detail: "기존 주문의 접수·체결 여부 확인 중" });
+  assert.equal(assessmentWait(read({ status: "setup_required", requirements: ["spym_increase_unverified"] }))?.detail, "SPYM 보유 수량 증가분 확인 필요");
+  assert.equal(assessmentWait(read({ status: "evaluated", signals_persisted: false })), null);
+  const unknown = read({ execution_wait_reason: "future or private diagnostic" });
+  assert.equal(unknown?.execution_wait_reason, undefined);
+  assert.equal(assessmentWait(unknown), null);
+  assert.equal(assessmentWait(null), null);
+});
 
 test("next thresholds use one confirmed engine snapshot and retain decimal strings", () => {
   const data = overview();
