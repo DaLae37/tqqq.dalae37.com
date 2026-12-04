@@ -8,18 +8,34 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("all pages and RSC are public, missing data stays empty and demo routes are removed", async ({ request }) => {
-  for (const path of ["/", "/strategy", "/market", "/trades", "/portfolio", "/engine", "/dashboard", "/healthz"]) {
+  for (const path of ["/", "/strategy", "/market", "/trades", "/portfolio", "/engine", "/status", "/dashboard", "/healthz"]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()["www-authenticate"]).toBeUndefined();
     if (path !== "/healthz") expect(response.headers()["cache-control"]).toContain("no-store");
     expect(await response.text()).not.toContain("8023.76");
   }
-  for (const path of ["/", "/strategy", "/market", "/trades", "/portfolio", "/engine", "/dashboard"]) expect((await request.get(path, { headers: { RSC: "1" } })).status()).toBe(200);
+  for (const path of ["/", "/strategy", "/market", "/trades", "/portfolio", "/engine", "/status", "/dashboard"]) expect((await request.get(path, { headers: { RSC: "1" } })).status()).toBe(200);
   for (const path of ["/demo", "/demo/market", "/demo/trades", "/api/demo/status", "/api/demo/market", "/api/dashboard/market"]) expect((await request.get(path)).status()).toBe(404);
   const response = await request.get("/api/dashboard/status");
   expect(response.status()).toBe(503);
   expect(await response.json()).toMatchObject({ source: "disabled", data: null, error: "not_configured" });
+});
+
+test("engine guide works without a connection and leads to the status page", async ({ page }) => {
+  await page.goto("/dashboard/engine");
+  await expect(page.getByRole("heading", { name: "거래 엔진", exact: true })).toBeVisible();
+  await expect(page.locator(".engine-flow li")).toHaveCount(4);
+  await expect(page.locator(".engine-stack")).toContainText("Python 3.12");
+  await expect(page.locator(".engine-strip, .data-error, .refresh-controls")).toHaveCount(0);
+  await page.getByRole("link", { name: "현재 엔진 상태 보기" }).click();
+  await expect(page).toHaveURL("/status");
+  for (const path of ["/status", "/health", "/dashboard/health", "/dashboard/status"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: "엔진 상태", exact: true })).toBeVisible();
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Status" })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".health-panel")).toContainText("읽기 API 준비");
+  }
 });
 
 test("Market stacks all three official charts in order and follows the site theme without engine data", async ({ page }) => {
@@ -74,6 +90,7 @@ for (const width of [1440, 768, 390, 320]) {
     await page.goto("/");
     await expect(page.getByTitle("TQQQ 시세 — TradingView 공식 위젯")).toBeVisible();
     await expect(page.locator(".chart-panel iframe")).toHaveCount(1);
+    await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Dashboard", "Strategy", "Engine", "Portfolio", "Trades", "Market", "Status"]);
     await expect(page).toHaveTitle("200TQQQ");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("TQQQ 200d MA Strategy Dashboard");
     await expect(page.locator(".site-header")).not.toContainText("TQQQ 200d MA Strategy Dashboard");
@@ -89,7 +106,7 @@ for (const width of [1440, 768, 390, 320]) {
     await expect(page.locator(".header-links").getByRole("link", { name: "메리츠 Open API ↗", exact: true })).toHaveAttribute("href", "https://openapi.imeritz.com/");
     await expect(page.locator(".page-heading > div > p:last-child")).toHaveText("메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ자동매매 대시보드입니다.");
     await expect(page.getByRole("heading", { name: "200일선 매매 판단" })).toBeVisible();
-    await expect(page.locator(".strategy-reference")).toContainText("엔진에서 확정 종가와 SMA200 판단값을 아직 제공하지 않았습니다.");
+    await expect(page.locator(".strategy-reference")).toContainText("QQQ 확정 종가와 SMA200을 확인할 수 없습니다.");
     await expect(page.locator(".summary-card")).toHaveCount(3);
     await expect(page.locator(".chart-toolbar, .table-filters, .strategy-panel, .demo-banner")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -97,19 +114,27 @@ for (const width of [1440, 768, 390, 320]) {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(() => page.locator(`script[src="${widgetScript}"]`).textContent().then((value) => JSON.parse(value!).theme)).toBe("dark");
     await page.screenshot({ path: `test-results/dashboard-${width}-dark.png`, fullPage: true });
-    for (const [name, path] of [["Strategy", "/strategy"], ["Market", "/market"], ["Trades", "/trades"], ["Portfolio", "/portfolio"], ["Engine", "/engine"], ["Dashboard", "/"]]) {
+    for (const [name, path] of [["Strategy", "/strategy"], ["Engine", "/engine"], ["Portfolio", "/portfolio"], ["Trades", "/trades"], ["Market", "/market"], ["Status", "/status"], ["Dashboard", "/"]]) {
       const link = page.getByRole("navigation").getByRole("link", { name, exact: true });
       await link.click(); await expect(page).toHaveURL(path); await expect(link).toHaveAttribute("aria-current", "page");
       const descriptions: Record<string, string> = {
         Strategy: "TQQQ 200d MA 기반 매매 전략 소개입니다.",
+        Engine: "메리츠증권 Super365 계좌에서 TQQQ와 SPYM을 매매하는 엔진의 동작 원리입니다.",
         Market: "TradingView 공식 위젯으로 TQQQ·QQQ·SPYM의 시세와 거래량을 확인합니다.",
-        Trades: "TQQQ·SPYM의 주문 및 체결 이력을 조회하고 종목·기간·상태별로 확인합니다.",
-        Portfolio: "TQQQ·SPYM의 보유 현황, 계좌 평가금액과 확인된 실현손익 및 SPYM 적립 예산을 확인합니다.",
-        Engine: "엔진의 실행 모드, 읽기 API 준비 상태와 거래 모듈별 연결·오류 상태를 확인합니다.",
+        Trades: "TQQQ와 SPYM의 주문을 종목·기간·상태별로 찾아보고, 각 주문의 체결 내역을 확인할 수 있습니다.",
+        Portfolio: "TQQQ와 SPYM을 얼마나 보유하고 있는지, 계좌의 평가금액과 실현손익은 얼마인지 보여줍니다. SPYM 매수에 쓸 수 있는 예산도 확인할 수 있습니다.",
+        Status: "엔진이 실행 중인지, 메리츠증권과 연결되어 있는지 확인합니다. 주문이 보류된 경우에는 마지막 평가 사유를 볼 수 있습니다.",
         Dashboard: "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ자동매매 대시보드입니다.",
       };
       await expect(page.locator(".page-heading > div > p:last-child")).toHaveText(descriptions[name]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      if (name === "Engine") {
+        const stages = page.locator(".engine-flow li");
+        const first = await stages.nth(0).boundingBox(), second = await stages.nth(1).boundingBox();
+        if (width === 1440) expect(second!.x).toBeGreaterThan(first!.x + first!.width);
+        else expect(second!.y).toBeGreaterThan(first!.y + first!.height);
+        await page.locator(".engine-guide").screenshot({ path: `test-results/engine-guide-${width}.png` });
+      }
       if (name === "Strategy") {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Strategy");
         await expect(page.getByRole("heading", { name: "QQQ SMA200으로 판단하고 TQQQ를 매매" })).toBeVisible();

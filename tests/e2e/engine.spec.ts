@@ -60,13 +60,13 @@ test("public summary and portfolio retain actual upstream values without demo la
   await page.screenshot({ path: "test-results/strategy-engine-mobile-dark.png", fullPage: true });
 });
 
-test("Engine distinguishes read API readiness from trading module readiness", async ({ page }) => {
+test("Status distinguishes read API readiness from trading module readiness", async ({ page }) => {
   await page.route("https://s3.tradingview.com/**", (route) => route.abort());
   await page.goto("/");
   const reference = page.locator(".strategy-reference");
   await expect(reference).toContainText("기존 주문의 접수·체결 여부 확인 중");
   await expect(reference).toContainText("이 평가의 기준선은 참고용입니다.");
-  await page.goto("/engine");
+  await page.getByRole("link", { name: "엔진 상태 상세 ↗" }).click();
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("PAUSE");
   await expect(page.locator(".engine-strip > .status-badge")).toHaveAttribute("data-tone", "paused");
   await expect(page.getByRole("heading", { name: "모듈별 현재 상태" })).toBeVisible();
@@ -78,7 +78,7 @@ test("Engine distinguishes read API readiness from trading module readiness", as
   await expect(readApi).toContainText("정상");
   const orders = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "신규 주문", exact: true }) });
   await expect(orders).toContainText("차단");
-  await expect(page.getByText("pause는 정상 관찰 모드", { exact: true })).toBeVisible();
+  await expect(page.getByText("pause에서는 주문을 쉬고 계좌와 시세를 관찰합니다.", { exact: true })).toBeVisible();
   await expect(page.locator(".data-error")).toHaveCount(0);
   const normal = health.locator(".status-badge"), inactive = page.locator(".strip-orders .status-badge");
   await expect(normal).toHaveAttribute("data-tone", "healthy");
@@ -106,8 +106,8 @@ test("public trade filters, pagination and individual fills still work", async (
   await expect(page.locator("tbody tr")).toHaveCount(2);
   await page.getByRole("link", { name: "상세 ↗", exact: true }).first().click();
   await expect(page.getByRole("heading", { name: "확인된 개별 체결" })).toBeVisible();
-  await expect(page.getByText("ORDER_SUBMITTED", { exact: true })).toBeVisible();
-  await expect(page.getByText("FILL", { exact: true })).toBeVisible();
+  await expect(page.getByText("주문 전송 시도", { exact: true })).toBeVisible();
+  await expect(page.getByText("개별 체결", { exact: true })).toBeVisible();
 });
 
 test("external order detail resolves encoded IDs from links and direct navigation", async ({ page }) => {
@@ -120,7 +120,7 @@ test("external order detail resolves encoded IDs from links and direct navigatio
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("거래 상세");
   await expect(page.getByText(id, { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "확인된 개별 체결" })).toBeVisible();
-  await expect(page.getByText("FILL", { exact: true })).toBeVisible();
+  await expect(page.getByText("개별 체결", { exact: true })).toBeVisible();
   for (const url of [path, `/trades/${id}`, `/dashboard${path}`]) {
     await page.goto(url);
     await expect(page.getByText(id, { exact: true })).toBeVisible();

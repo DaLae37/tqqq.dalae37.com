@@ -10,6 +10,8 @@ Dashboard에는 엔진이 마지막으로 확인한 QQQ 종가와 매수·매도
 
 ## 문서
 
+엔진의 기술 스택과 주문 흐름은 Engine에서, 현재 실행 모드와 주문 보류 사유는 Status에서 확인합니다. [엔진 소개](https://tqqq.dalae37.com/engine) · [운영 상태](https://tqqq.dalae37.com/status)
+
 | 확인하려는 내용 | 문서 |
 |---|---|
 | 주문이 보류된 이유, 실제 체결과 손익을 확인하는 방법 | [대시보드 사용 안내](docs/guides/README.md) |

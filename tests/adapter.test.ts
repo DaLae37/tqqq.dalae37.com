@@ -80,7 +80,7 @@ test("health probes remain available without a read-token Secret", async () => {
   } finally { globalThis.fetch = original; Object.assign(process.env, { NODE_ENV: previousMode }); }
 });
 
-test("Engine overview reads memory status and health without querying trading records", async () => {
+test("Status overview reads memory status and health without querying trading records", async () => {
   const original = globalThis.fetch, calls: string[] = [];
   const status = { ...mockResource("status") as object, mode: "stop", orders_enabled: false,
     health: { db: false, api: false, schema: false } };

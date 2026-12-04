@@ -8,10 +8,11 @@
 |---|---|---|
 | Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions`, `/v1/annual-pnl`, `/v1/orders` | 모드, 평가 기준선·보류 사유, 자산·손익 요약, 최근 주문 |
 | Strategy | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions` | 마지막 판단 근거, 완충 폭, 사이클과 익절 단계 |
+| Engine | 없음 | 기술 스택과 주문 흐름도. 엔진 연결 없이 표시 |
 | Market | `/v1/status` | 상단 엔진 상태. 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
 | Trades | `/v1/status`, `/v1/orders`. 상세는 `/v1/signals`, `/v1/order-events` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
 | Portfolio | `/v1/status`, `/v1/portfolio`, `/v1/annual-pnl`, `/v1/tax-ledger` | 장부 수량·입고 확인, 예산, 검증 손익·최근 세무 원장 200건 |
-| Engine | `/v1/status`, `/health/live`, `/health/ready` | 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
+| Status | `/v1/status`, `/health/live`, `/health/ready` | 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
 
 - 공개 BFF는 `/api/dashboard/<resource>`를 사용한다. 화면에서 직접 사용하지 않는 `fills`, `open-orders`, `errors`도 페이지 조회를 지원한다. `live`와 `ready`는 엔진의 `/health/*`에 연결한다.
 - `/api/dashboard/overview`는 전체 요약, `/api/dashboard/trades`는 주문·이벤트 묶음을 반환한다. 두 집계 경로는 쿼리 파라미터를 받지 않는다.
@@ -26,11 +27,11 @@
 | `assessment.execution_wait_reason` | 마지막 평가의 주문 보류 사유. 허용된 엔진 코드만 한국어로 표시한다. 필드가 없는 구버전은 그대로 조회한다. |
 | `assessment.status`, `assessment.requirements` | `setup_required` 관찰에서 확인할 항목을 제공하면 알려진 코드만 표시한다. 주문 대기의 원인을 다른 상태에서 추정하지 않는다. |
 | `assessment.signals_persisted` | 보류 사유와 검증된 기준선이 있고 값이 `false`면 해당 평가의 참고 기준선임을 표시한다. `true`만으로 신호 수·주문 접수·체결 여부를 판정하지 않는다. |
-| `modules`, `assessment.modules` | 최상위는 현재 상태, `assessment`는 마지막 평가 시점이다. Engine은 최상위에 있는 모듈만 표시한다. |
+| `modules`, `assessment.modules` | 최상위는 현재 상태, `assessment`는 마지막 평가 시점이다. Status는 최상위에 있는 모듈만 표시한다. |
 | `health`, `api_health_checked_at`, `api_health_checked`, `consecutive_api_failures` | 거래 DB·스키마·메리츠 연결 및 메리츠 실제 점검 시각·여부·연속 실패 횟수. 첫 점검 전·점검 생략과 실패를 구분한다. |
 | `last_check_at`, `last_evaluation_at` | 마지막 점검이 120초보다 오래되면 관측 오래됨으로 표시한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
 
-모듈은 `idle`, `ready`, `blocked`, `error` 상태를 갖는다. Engine에서 `reason`, `blocked_by`, 마지막 점검·성공 시각과 허용된 진단을 확인한다. `health_error_details`는 거래 연결 오류, `last_worker_error_details`는 거래 루프 오류다. `/health/ready`는 읽기 API의 토큰·조회 DB·스키마 점검 결과다. 이 요청의 성공 여부로 다른 조회를 차단하지 않는다.
+모듈은 `idle`, `ready`, `blocked`, `error` 상태를 갖는다. Status에서 `reason`, `blocked_by`, 마지막 점검·성공 시각과 허용된 진단을 확인한다. `health_error_details`는 거래 연결 오류, `last_worker_error_details`는 거래 루프 오류다. `/health/ready`는 읽기 API의 토큰·조회 DB·스키마 점검 결과다. 이 요청의 성공 여부로 다른 조회를 차단하지 않는다.
 
 ## SMA200 판단 근거
 

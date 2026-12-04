@@ -7,9 +7,9 @@ import { siteTitle } from "@/lib/site";
 export function SiteHeader() {
   const pathname = usePathname();
   const navigation = [{ path: "", label: "Dashboard" }, { path: "/strategy", label: "Strategy" },
-    { path: "/market", label: "Market" }, { path: "/trades", label: "Trades" },
-    { path: "/portfolio", label: "Portfolio" }, { path: "/engine", label: "Engine" }];
-  const current = pathname.replace(/^\/dashboard(?=\/|$)/, "").replace(/^\/orders/, "/trades").replace(/^\/health/, "/engine") || "/";
+    { path: "/engine", label: "Engine" }, { path: "/portfolio", label: "Portfolio" },
+    { path: "/trades", label: "Trades" }, { path: "/market", label: "Market" }, { path: "/status", label: "Status" }];
+  const current = pathname.replace(/^\/dashboard(?=\/|$)/, "").replace(/^\/orders(?=\/|$)/, "/trades").replace(/^\/health(?=\/|$)/, "/status") || "/";
   return <header className="site-header">
     <div className="header-inner">
       <Link className="brand" href="/" aria-label={`${siteTitle} — Dashboard`}><span className="brand-name">{siteTitle}</span><span className="brand-description">메리츠증권 Open API · Super365</span></Link>

@@ -6,15 +6,16 @@ Dashboard에서 엔진의 실행 모드, 마지막 데이터 갱신 시각, USD 
 |---|---|
 | 최근 확정된 QQQ 종가가 TQQQ 매수선이나 매도선을 넘었는지 | [Dashboard](https://tqqq.dalae37.com/) |
 | 현재 완충 폭, 사이클 기준 단가와 분할 익절 진행 단계 | [Strategy](https://tqqq.dalae37.com/strategy) |
-| TQQQ, QQQ, SPYM의 가격과 거래량 | [Market](https://tqqq.dalae37.com/market) |
-| 주문의 접수·거절·부분 체결과 개별 체결 시각 | [Trades](https://tqqq.dalae37.com/trades) |
+| 엔진의 기술 스택과 전략 판단이 주문·체결로 이어지는 과정 | [Engine](https://tqqq.dalae37.com/engine) |
 | TQQQ·SPYM 장부 수량, SPYM 적립 예산과 연도별 손익 | [Portfolio](https://tqqq.dalae37.com/portfolio) |
-| 읽기 API, 메리츠 연결과 주문 보류 사유 | [Engine](https://tqqq.dalae37.com/engine) |
+| 주문의 접수·거절·부분 체결과 개별 체결 시각 | [Trades](https://tqqq.dalae37.com/trades) |
+| TQQQ, QQQ, SPYM의 가격과 거래량 | [Market](https://tqqq.dalae37.com/market) |
+| 읽기 API, 메리츠 연결과 주문 보류 사유 | [Status](https://tqqq.dalae37.com/status) |
 
 ## 기준선이 보이는데 주문이 없을 때
 
 1. **Dashboard에서 미국 거래일을 확인합니다.** 기준선은 엔진이 확인한 정규장 종가로 계산합니다. Market의 TradingView 차트는 각 위젯에 표시된 시세와 시간대를 따릅니다. [매매 전략](STRATEGY.md)
-2. **실행 모드와 주문 활성화를 함께 봅니다.** `pause`는 관찰 모드입니다. `start`여도 기존 주문의 접수 여부나 계좌 수량을 확인하는 동안에는 신규 주문을 보류할 수 있습니다. 엔진이 알려 준 보류 사유는 Dashboard, Strategy와 Engine에서 확인합니다.
+2. **실행 모드와 주문 활성화를 함께 봅니다.** `pause`는 관찰 모드입니다. `start`여도 기존 주문의 접수 여부나 계좌 수량을 확인하는 동안에는 신규 주문을 보류할 수 있습니다. 엔진이 알려 준 보류 사유는 Dashboard, Strategy와 Status에서 확인합니다.
 3. **Trades에서 주문을 열어 체결을 확인합니다.** 주문 생성 시각과 개별 체결 시각은 다를 수 있습니다. 주문이 거절되면 엔진은 연결된 신호를 검토 대상으로 남길 수 있습니다. 주문 상세에서 두 상태를 함께 확인합니다.
 
 ## 수량과 손익 읽기

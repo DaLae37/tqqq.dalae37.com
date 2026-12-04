@@ -27,7 +27,7 @@ export function StrategyPanel({ data }: { data: Overview }) {
       const unavailable = cycle?.unavailable.some((key) => { try { return new Decimal(key).eq(step.threshold); } catch { return false; } });
       return <div key={step.threshold} className={completed ? "step-complete" : ""}><span>+{percent(step.threshold)}</span><small>{!cycle ? "사이클 없음 / 미제공" : completed ? "완료" : unavailable ? "실행 불가" : "대기"}</small><small>잔량의 {percent(step.fraction)}</small></div>;
     }) ?? <p className="muted">현재 전략 설정 미제공</p>}</div>
-    <p className="footnote">단계 완료는 목표 수량의 실제 체결 기준입니다. 예산은 사용 가능일 전 금액을 포함한 배정 잔액입니다.</p>
+    <p className="footnote">목표 수량이 모두 체결되면 해당 단계가 완료됩니다. SPYM 배정 예산에는 다음 거래일부터 쓸 수 있는 금액도 포함됩니다.</p>
     {wait ? <p className="notice"><strong>{wait.title}</strong> · {wait.detail}</p>
       : assessment?.requirements?.length ? <p className="notice">엔진이 전략 평가에 필요한 조건을 확인하고 있습니다.</p> : null}
   </aside>;

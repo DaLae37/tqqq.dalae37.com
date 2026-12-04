@@ -28,5 +28,8 @@ export const stateLabels: Record<string, string> = {
   SMA_BUY: "SMA 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
   SPYM_ACCUMULATE: "SPYM 적립", TAX_SELL: "절세 매도", TAX_REBUY: "절세 재매수",
   EXTERNAL_BUY: "외부 매수", EXTERNAL_SELL: "외부 매도",
+  ORDER_CREATED: "주문 기록 생성", ORDER_SUBMITTED: "주문 전송 시도", ORDER_ACCEPTED: "증권사 주문 접수",
+  ORDER_REJECTED: "주문 거절", FILL: "개별 체결", CANCEL_REQUESTED: "취소 요청", CANCEL_REJECTED: "취소 거절",
+  RECONCILED: "주문 상태 대조", MARKET: "시장가", LIMIT: "지정가",
 };
 export function label(value: string | null | undefined) { return value ? stateLabels[value] ?? value : "확인되지 않음"; }

@@ -41,7 +41,7 @@ function SymbolChart({ symbol, preview, theme }: { symbol: keyof typeof symbols;
     return () => { disposed = true; observer.disconnect(); window.clearTimeout(timeout); script.onerror = null; target.replaceChildren(); };
   }, [symbol, theme, preview, refresh]);
   return <section aria-labelledby={`chart-${symbol}`}>
-    <div className="chart-heading"><h3 id={`chart-${symbol}`}>{symbol}</h3><small>{symbol === "QQQ" ? "전략 판단용 / 거래 종목 아님" : symbol === "SPYM" ? "장기 적립 종목" : "거래 종목"}</small></div>
+    <div className="chart-heading"><h3 id={`chart-${symbol}`}>{symbol}</h3><small>{symbol === "QQQ" ? "매수·매도 기준을 판단하는 종목" : symbol === "SPYM" ? "장기 적립 종목" : "거래 종목"}</small></div>
     <div ref={host} className="chart-canvas tradingview-host" aria-label={`${symbol} 시세 차트`} />
     <p className="tradingview-widget-copyright"><a href={`https://www.tradingview.com/symbols/${symbols[symbol].replace(":", "-")}/`} target="_blank" rel="noreferrer"><span className="blue-text">{symbol} chart</span></a><span> by TradingView</span></p>
     {state === "loading" && <p className="data-source" role="status">TradingView 위젯을 불러오고 있습니다.</p>}
@@ -61,7 +61,7 @@ export function PriceChart({ preview = false }: { preview?: boolean }) {
   return <section className="panel chart-panel" aria-labelledby="chart-title">
     <div className="panel-heading"><div><p className="eyebrow">MARKET</p><h2 id="chart-title">{preview ? "TQQQ 시세 미리보기" : "종목별 시세 차트"}</h2></div><span className="badge">TradingView</span></div>
     <div className="chart-stack">{tickers.map((symbol) => <SymbolChart key={symbol} symbol={symbol} preview={preview} theme={theme} />)}</div>
-    <p className="footnote">시세 차트는 TradingView 공식 위젯을 사용합니다. 데이터 출처와 지연 여부는 위젯에서 확인하세요.</p>
-    <p className="footnote">엔진이 판단한 SMA·완충 폭·신호는 <Link className="text-link" href="/strategy">Strategy</Link>에서, 본인의 주문·체결과 운용 성과는 <Link className="text-link" href="/trades">Trades</Link>와 <Link className="text-link" href="/portfolio">Portfolio</Link>에서 확인합니다. 위젯의 시세와 엔진의 판단 시점은 다를 수 있습니다.</p>
+    <p className="footnote">시세와 거래량은 TradingView 공식 위젯에서 제공합니다. 각 차트에서 데이터 출처와 시세 지연 여부를 확인할 수 있습니다.</p>
+    <p className="footnote">차트 시세와 엔진의 평가 시각은 다를 수 있습니다. <Link className="text-link" href="/strategy">전략 판단</Link>, <Link className="text-link" href="/trades">실제 체결</Link>, <Link className="text-link" href="/portfolio">보유 자산</Link>은 각 화면에서 확인하세요.</p>
   </section>;
 }

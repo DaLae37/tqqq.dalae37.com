@@ -58,7 +58,7 @@ aws ecs wait services-stable --region "$AWS_REGION" \
 |---|---|
 | 새 Task가 정상 상태에 도달하지 않음 | 이미지 아키텍처·digest, IAM 역할, 웹 `/healthz` 응답, 컨테이너 로그 |
 | 웹은 정상인데 공개 호스트에 연결되지 않음 | Cloudflare의 호스트 경로, `TUNNEL_TOKEN` 형식, 터널 목적지로 나가는 TCP/UDP 7844, 이미지·로그·Secret·DNS 접근 경로 |
-| 웹과 차트는 보이는데 엔진 데이터가 없음 | Engine의 생존·준비 상태, 엔진 사설 DNS 등록, 양쪽 보안 그룹, 조회 토큰 Secret의 권한과 `token` 필드 |
+| 웹과 차트는 보이는데 엔진 데이터가 없음 | Status 화면의 엔진 생존·준비 상태, 엔진 사설 DNS 등록, 양쪽 보안 그룹, 조회 토큰 Secret의 권한과 `token` 필드 |
 | 이전 조회 결과가 계속 보임 | 마지막 계좌 관측·평가 시각과 웹 갱신 시각을 구분하고, 프록시와 Cloudflare에서 데이터 응답에 `no-store`를 적용하는지 확인 |
 
 웹 `/healthz`는 `{"status":"ok","service":"tqqq.dalae37.com"}`을 반환합니다. 공개 화면에서 계좌·거래 데이터와 미제공 항목도 따로 확인합니다. 운영 연결 확인에는 [Cloudflare 방화벽 조건](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/)과 [Fargate Task 네트워크](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-security-considerations.html)를 참고합니다.
