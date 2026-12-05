@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resourceSchemas, type Overview } from "../src/lib/contracts.ts";
-import { strategyReference } from "../src/lib/strategy-reference.ts";
+import { matchedHoldings, unrealizedPnl, verifiedRealizedPnl } from "../src/lib/holdings.ts";
+import { strategyReference, trendSignalLabel } from "../src/lib/strategy-reference.ts";
 import { assessmentWait } from "../src/lib/execution-wait.ts";
 import { mockResource } from "./fixtures.ts";
 
@@ -80,4 +81,38 @@ test("an unavailable new snapshot supersedes legacy signal evidence", () => {
   assessment.trend = { symbol: "TQQQ", side: "BUY", reason: "SMA_BUY", signal_symbol: "QQQ", signal_price: "530.12",
     sma_value: "510", source_day: "2026-11-12", strategy_version: "1.3", effective_buy_buffer: "0.01", effective_sell_buffer: "0.01" };
   assert.equal(strategyReference(data).source, "missing");
+});
+
+test("valuation sums verified USD positions, including zero, without substituting missing balances", () => {
+  const data = overview();
+  const observation = data.status.data!.holdings_valuation!;
+  const portfolio = data.portfolio.data!.portfolio!;
+  assert.equal(unrealizedPnl(matchedHoldings(data)), "-126.1");
+  observation.SPYM.unrealized_pnl_usd = null;
+  assert.equal(unrealizedPnl(matchedHoldings(data)), null);
+  for (const position of [observation.TQQQ, observation.SPYM]) {
+    position.quantity = 0;
+    position.unrealized_pnl_usd = "0";
+  }
+  assert.equal(unrealizedPnl(matchedHoldings(data)), null);
+  portfolio.tqqq = portfolio.spym = 0;
+  assert.equal(unrealizedPnl(matchedHoldings(data)), "0");
+  data.status.error = "unavailable";
+  assert.equal(unrealizedPnl(matchedHoldings(data)), null);
+});
+
+test("a completed live decision distinguishes no new signal from a missing or blocked evaluation", () => {
+  const assessment = { ...overview().status.data!.assessment!, trend: null, status: "RUNNING", signals_persisted: true };
+  assert.equal(trendSignalLabel(assessment), "신규 추세 신호 없음");
+  assert.equal(trendSignalLabel({ ...assessment, trend: undefined }), "판단 결과 대기");
+  assert.equal(trendSignalLabel({ ...assessment, signals_persisted: false }), "판단 결과 대기");
+  assert.equal(trendSignalLabel({ ...assessment, trend_reference: { ...assessment.trend_reference!, status: "unavailable" } }), "판단 보류");
+});
+
+test("an empty verified realized-PnL ledger has a zero total only after a successful read", () => {
+  const data = overview();
+  data.annual.data = { items: [] };
+  assert.equal(verifiedRealizedPnl(data), "0");
+  data.annual.error = "unavailable";
+  assert.equal(verifiedRealizedPnl(data), null);
 });

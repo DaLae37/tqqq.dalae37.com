@@ -1,10 +1,9 @@
 import type { Overview } from "@/lib/contracts";
-import { money, time, label } from "@/lib/format";
-import { strategyReference } from "@/lib/strategy-reference";
+import { money, time } from "@/lib/format";
+import { strategyReference, trendSignalLabel } from "@/lib/strategy-reference";
 
 export function StrategyGuide({ data }: { data: Overview }) {
   const status = data.status.data;
-  const signal = status?.assessment?.trend;
   const reference = strategyReference(data);
   return <div className="page-sections strategy-guide">
     <section className="panel"><div className="panel-heading"><h2>QQQ SMA200으로 판단하고 TQQQ를 매매</h2><span className="badge">전략 명세 1.3</span></div>
@@ -75,7 +74,7 @@ export function StrategyGuide({ data }: { data: Overview }) {
       </div>
     </section>
     <section className="panel"><div className="panel-heading"><h2>마지막 평가에 사용한 값</h2></div>
-      <dl className="health-list">{[["현재 전략 버전", status?.strategy_version ?? "미제공"], ["마지막 전략 평가", time(status?.last_evaluation_at)], ["현재 신호", signal ? label(signal.reason) : status?.assessment?.status === "evaluated" ? "신규 추세 신호 없음" : "미제공"], ["판단 근거 시각", time(reference.at)], ["QQQ 확정 종가 / 거래일", reference.day ? `${money(reference.close)} / ${reference.day} (미국)` : "미제공"], ["SMA200 판단값", money(reference.sma)], ["판단 당시 매수 기준선", money(reference.buy)], ["판단 당시 매도 기준선", money(reference.sell)]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl className="health-list">{[["현재 전략 버전", status?.strategy_version ?? "미제공"], ["마지막 전략 평가", time(status?.last_evaluation_at)], ["현재 신호", trendSignalLabel(status?.assessment)], ["판단 근거 시각", time(reference.at)], ["QQQ 확정 종가 / 거래일", reference.day ? `${money(reference.close)} / ${reference.day} (미국)` : "미제공"], ["SMA200 판단값", money(reference.sma)], ["판단 당시 매수 기준선", money(reference.buy)], ["판단 당시 매도 기준선", money(reference.sell)]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       <div className="strategy-copy">
         <p className="footnote">{reference.source === "signal" ? "신호 당시의 판단 근거입니다." : <>엔진이 같은 평가에서 제공한 <span className="strategy-nowrap">확정 종가·SMA·완충 폭·기준선</span>을 사용합니다.</>}</p>
         <p className="footnote">매수선과 매도선은 QQQ 종가와 비교하는 값입니다. 새 주문이 없어도 마지막 평가에서 확인된 값은 표시됩니다.</p>

@@ -1,6 +1,15 @@
-import type { Overview } from "./contracts.ts";
-import { threshold } from "./format.ts";
+import type { Overview, Status } from "./contracts.ts";
+import { label, threshold } from "./format.ts";
 import { PreciseDecimal as Decimal } from "./decimal.ts";
+
+export function trendSignalLabel(assessment: Status["assessment"]) {
+  if (assessment?.trend_reference?.status === "unavailable") return "판단 보류";
+  if (assessment?.trend) return label(assessment.trend.reason);
+  if (assessment?.trend === null && (assessment.status === "evaluated" || assessment.signals_persisted)) {
+    return "신규 추세 신호 없음";
+  }
+  return "판단 결과 대기";
+}
 
 function positive(value: string | null | undefined): value is string {
   return value != null && new Decimal(value).gt(0);

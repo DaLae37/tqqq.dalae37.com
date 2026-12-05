@@ -51,6 +51,10 @@ const events = orders.flatMap((order, index) => {
 
 const fixtures: Record<Resource, unknown> = {
   status: {
+    holdings_valuation: { observed_at: mockAt,
+      TQQQ: { quantity: 86, market_value_usd: "4500.150", unrealized_pnl_usd: "-163.6300" },
+      SPYM: { quantity: 20, market_value_usd: "1600.000", unrealized_pnl_usd: "37.5300" } },
+    spym_holding: { quantity: 20, average_price_usd: "78.123456", observed_at: mockAt },
     mode: "pause", orders_enabled: false, dry_run: false, health: { db: true, api: true, schema: true },
     reason: "operator_pause", last_check_at: mockAt, last_evaluation_at: mockAt, strategy_version: "1.3",
     live_trading_enabled: false, execution_adapter_available: true, live_profile_configured: true,

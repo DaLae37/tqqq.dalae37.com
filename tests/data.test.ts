@@ -18,6 +18,14 @@ test("whitelist strips credentials, original payloads and unknown nested fields"
   assert.equal(JSON.stringify(parsed).includes("secret"), false);
   assert.equal(JSON.stringify(parsed).includes("private"), false);
 });
+test("SPYM broker average is optional and malformed values do not hide engine status", () => {
+  const fixture = mockResource("status") as Record<string, unknown>;
+  const holding = resourceSchemas.status.parse(fixture).spym_holding!;
+  assert.equal(money(holding.average_price_usd), "78.123456 USD");
+  for (const value of [undefined, { ...holding, average_price_usd: "0" }, { ...holding, observed_at: "unknown" }]) {
+    assert.equal(resourceSchemas.status.parse({ ...fixture, spym_holding: value }).spym_holding, undefined);
+  }
+});
 test("module status retains dependency diagnostics and strips unknown module payloads", () => {
   const fixture = mockResource("status") as Record<string, unknown>;
   const module = { status: "error", reason: "dependency_unavailable", blocked_by: ["broker"],

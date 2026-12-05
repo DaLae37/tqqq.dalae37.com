@@ -25,7 +25,7 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(page.locator(".strategy-reference")).toContainText("QQQ 종가 < 499.8 USD");
   await expect(page.locator(".strategy-reference")).toContainText("510 USD");
   await expect(page.locator(".summary-card")).toHaveCount(3);
-  await expect(page.locator(".summary-card").nth(1).locator(".pnl-value")).toHaveAttribute("data-direction", "missing");
+  await expect(page.locator(".summary-card").nth(1).locator(".pnl-value")).toHaveAttribute("data-direction", "loss");
   await expect(page.locator(".summary-card").nth(2).locator(".pnl-value")).toHaveAttribute("data-direction", "gain");
   await expect(page.locator(".summary-card").nth(2).locator(".pnl-value")).toHaveText("+324,500.125 KRW");
   await expect(page.locator("tbody tr")).toHaveCount(5);
@@ -47,8 +47,10 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(page.locator(".data-error")).toHaveCount(0);
   const holding = page.getByRole("row").filter({ has: page.getByText("SPYM", { exact: true }) });
   await expect(holding).toContainText("마지막 입고 확인");
-  await expect(holding.locator("time")).toHaveAttribute("datetime", "2026-11-10T17:30:00Z");
-  await expect(holding.locator("time")).toContainText("02:30:00 KST");
+  await expect(holding).toContainText("+37.53 USD");
+  await expect(holding.getByRole("cell").nth(2)).toContainText("78.123456 USD");
+  await expect(holding.getByRole("cell").nth(1).locator("time")).toHaveAttribute("datetime", "2026-11-10T17:30:00Z");
+  await expect(holding.getByRole("cell").nth(1).locator("time")).toContainText("02:30:00 KST");
   await expect(page.getByRole("cell", { name: /현재 사이클 기준 단가/ })).toContainText("54.23 USD");
   await page.goto("/strategy");
   await expect(page.locator(".strategy-panel")).toContainText("기존 주문의 접수·체결 여부 확인 중");

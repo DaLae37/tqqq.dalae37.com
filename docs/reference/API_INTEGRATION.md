@@ -58,10 +58,11 @@
 |---|---|
 | USD 평가자산·예수금 | `daily_snapshots`에서 관측 시각 `at`이 있는 최신 항목을 고른다. `currency=USD`인 경우에만 표시하며 오래된 USD 관측으로 대체하지 않는다. |
 | TQQQ 사이클 기준 단가 | `portfolio.cycle.entry_price`. 외부 추가 매수가 편입되면 남은 보유 수량과 추가 체결로 갱신된 기준 단가를 그대로 읽는다. |
-| SPYM 입고 확인 | `portfolio.spym_transfer_confirmed_at`은 엔진이 마지막으로 입고를 확인해 장부에 반영한 시각이다. KST로 표시하고, 누락·null이면 미제공이다. 입고 영수증과 내부 식별자는 공개 스키마에서 제외한다. |
+| SPYM 입고 확인 | `portfolio.spym_transfer_confirmed_at`은 엔진이 마지막으로 입고를 확인해 장부에 반영한 시각이다. KST로 표시하고, 누락·null이면 시각을 생략한다. 입고 영수증과 내부 식별자는 공개 스키마에서 제외한다. |
 | SPYM 적립 예산 | `portfolio.spym_lots`의 배정 잔액 합계. 사용 가능일 `available_day` 전 금액도 포함하므로 현재 매수 가능액과 구분한다. |
-| 확인된 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`의 합계. `pending_count`와 외부 손익 반영 여부도 확인한다. `profit_cash`는 남은 익절 수익금이다. |
-| 자금별 잔액 | 기준·추정 예수금, 주문 가능 한도, `funding_debit`은 별개로 표시한다. SPYM 평균 매입 단가, 종목별 평가손익, RP·출금 가능액은 추정하지 않는다. |
+| 보유분 평가손익 | 상태의 `holdings_valuation`과 장부의 종목별 수량이 일치하면 메리츠 USD 평가손익을 합산한다. 보유분의 값이 없으면 평가 대기로 표시한다. |
+| 확인된 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`의 합계. 정상 조회한 빈 목록의 합계는 0 KRW다. `pending_count`와 외부 손익 반영 여부도 확인한다. `profit_cash`는 남은 익절 수익금이다. |
+| 자금별 잔액 | 기준·추정 예수금, 주문 가능 한도, `funding_debit`은 별개로 표시한다. SPYM 평균 매입 단가는 상태 응답의 `spym_holding.quantity`가 장부 수량과 일치하면 `average_price_usd`와 `observed_at`을 표시한다. 종목별 평가손익, RP·출금 가능액은 추정하지 않는다. |
 
 ## 주문과 체결
 

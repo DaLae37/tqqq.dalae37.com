@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Overview } from "@/lib/contracts";
-import { strategyReference } from "@/lib/strategy-reference";
+import { strategyReference, trendSignalLabel } from "@/lib/strategy-reference";
 import { assessmentWait } from "@/lib/execution-wait";
 import { label, money, percent, time } from "@/lib/format";
 
@@ -23,7 +23,7 @@ export function StrategyReference({ data }: { data: Overview }) {
       <p className="footnote">{reference.source === "missing" ? "QQQ 확정 종가와 SMA200을 확인할 수 없습니다." : `${reference.source === "signal" ? "현재 평가의 신호 판단 당시 기준" : "엔진이 제공한 매매 기준"} · 판단 ${time(reference.at)} KST.`}</p>
       <p className="footnote">{reference.source === "missing" ? "현재 시세나 과거 신호로 다음 기준값을 추정하지 않습니다." : "매수선과 매도선은 QQQ 종가와 비교하는 값입니다."}</p>
     </div>
-    <div className="reference-context"><span>엔진 추세 신호 <strong>{assessment?.trend ? label(assessment.trend.reason) : assessment?.status === "evaluated" ? "신규 추세 신호 없음" : "미제공"}</strong></span><span>시장 상태 <strong>{assessment?.session ? label(assessment.session) : "미제공"}</strong></span></div>
+    <div className="reference-context"><span>엔진 추세 신호 <strong>{trendSignalLabel(assessment)}</strong></span><span>시장 상태 <strong>{assessment?.session ? label(assessment.session) : "미제공"}</strong></span></div>
     <div className="strategy-copy"><p className="footnote">TQQQ를 보유하지 않을 때는 매수선을, 보유 중에는 전량 매도선을 봅니다. 실제 주문과 체결은 거래 이력에서 확인할 수 있습니다.</p></div>
   </section>;
 }

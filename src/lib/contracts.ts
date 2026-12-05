@@ -37,6 +37,9 @@ const trendReferenceSchema = z.object({
   buy_threshold: maybeDecimal, sell_threshold: maybeDecimal,
 });
 
+const holdingValuation = z.object({
+  quantity: integer, market_value_usd: maybeDecimal, unrealized_pnl_usd: maybeDecimal, average_price_usd: maybeDecimal,
+});
 export const statusSchema = z.object({
   mode: z.enum(["pause", "start", "test", "stop"]), orders_enabled: z.boolean(),
   dry_run: z.boolean().optional(), health: z.object({ db: z.boolean(), api: z.boolean(), schema: z.boolean().optional() }),
@@ -48,6 +51,11 @@ export const statusSchema = z.object({
   extended_hours_verified: z.boolean().optional(), last_error: maybeText, last_start_error: maybeText,
   last_error_details: diagnostic, last_start_error_details: diagnostic, last_worker_error_details: diagnostic,
   health_error_details: dependencyDiagnostics, last_health_error_details: dependencyDiagnostics, tax_status: maybeText,
+  holdings_valuation: z.object({ observed_at: timestamp, TQQQ: holdingValuation, SPYM: holdingValuation }).nullish().catch(undefined),
+  spym_holding: z.object({
+    quantity: integer.positive(), average_price_usd: z.string().regex(/^\d{1,26}(?:\.\d{1,6})?$/).refine(value => /[1-9]/.test(value)),
+    observed_at: timestamp,
+  }).nullish().catch(undefined),
   assessment: z.object({
     status: maybeText, session: maybeText, requirements: z.array(text).optional(),
     trend: signal.nullish(), take_profit: signal.nullish(), close_count: integer.optional(),
