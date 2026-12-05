@@ -48,7 +48,7 @@ if [[ "$current_image" != "$IMAGE" ]]; then
     | .taskDefinition
     | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy, .deregisteredAt)
     | (.containerDefinitions[] | select(.name == "dashboard").image) = $image
-    | .tags = $tags
+    | if ($tags | length) > 0 then .tags = $tags else . end
   ' "$work_dir/current.json" > "$work_dir/register.json"
   new_revision="$(aws ecs register-task-definition --cli-input-json "file://$work_dir/register.json" --output json |
     jq -er '.taskDefinition.taskDefinitionArn | strings | select(length > 0)')"
