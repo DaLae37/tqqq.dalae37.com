@@ -13,7 +13,8 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep the active rollout under observation when a new production run is queued.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   REGISTRY: ghcr.io
@@ -170,6 +171,9 @@ jobs:
     if: github.event_name != 'pull_request' && needs.publish.result == 'success'
     needs: publish
     runs-on: ubuntu-24.04
+    outputs:
+      deployment_image: ${{ steps.deployment.outputs.image }}
+      deployment_version: ${{ steps.deployment.outputs.version }}
     permissions:
       attestations: write
       contents: read
@@ -277,9 +281,75 @@ jobs:
           push-to-registry: true
           create-storage-record: false
 
+      - name: Export ECS deployment image
+        id: deployment
+        if: github.ref == 'refs/heads/main' && github.event.deleted != true
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          DIGEST: ${{ steps.manifest.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          version="sha-$GITHUB_SHA"
+          if ! grep -Fxq -- "$IMAGE:$version" <<< "$TAGS"; then
+            echo "Missing published commit tag for ECS" >&2
+            exit 1
+          fi
+          printf 'image=%s@%s\nversion=%s\n' "$IMAGE" "$DIGEST" "$version" >> "$GITHUB_OUTPUT"
+
       - name: Clean up temporary files
         if: always()
         run: |
           rm -rf "${{ runner.temp }}/digests"
           rm -f "${{ runner.temp }}/manifest-metadata.json"
           rm -f "${{ runner.temp }}/manifest-inspection.json"
+
+  deploy:
+    name: Deploy dashboard to ECS (${{ needs.merge.outputs.deployment_version }})
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.merge.result == 'success' && needs.merge.outputs.deployment_image != ''
+    needs: merge
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    concurrency:
+      group: ecs-deploy-${{ vars.AWS_REGION || 'ap-northeast-2' }}-${{ vars.ECS_CLUSTER }}-${{ vars.ECS_SERVICE || vars.DASHBOARD_SERVICE }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE || vars.DASHBOARD_SERVICE }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify ECS deployment settings
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ECS_DEPLOY_ROLE_ARN: ${{ vars.ECS_DEPLOY_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipping this ECS update." >> "$GITHUB_STEP_SUMMARY"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          : "${ECS_DEPLOY_ROLE_ARN:?Set ECS_DEPLOY_ROLE_ARN}" "${ECS_CLUSTER:?Set ECS_CLUSTER}" "${ECS_SERVICE:?Set ECS_SERVICE}"
+
+      - name: Configure AWS credentials
+        if: steps.target.outputs.skip != 'true'
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.ECS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
+          role-session-name: ecs-deploy-${{ github.run_id }}
+
+      - name: Deploy verified image and wait for ECS
+        if: steps.target.outputs.skip != 'true'
+        env:
+          IMAGE: ${{ needs.merge.outputs.deployment_image }}
+          VERSION: ${{ needs.merge.outputs.deployment_version }}
+        run: bash .github/scripts/deploy-ecs.sh
