@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 
-const symbols = { TQQQ: "NASDAQ:TQQQ", QQQ: "NASDAQ:QQQ", SPYM: "AMEX:SPYM" };
+const symbols = {
+  TQQQ: { ticker: "NASDAQ:TQQQ", description: "추세 매매 종목" },
+  QQQ: { ticker: "NASDAQ:QQQ", description: "매수·매도 기준을 판단하는 종목" },
+  SPYM: { ticker: "AMEX:SPYM", description: "장기 적립 종목" },
+  SGOV: { ticker: "NYSE:SGOV", description: "달러 파킹 종목" },
+};
 
 function SymbolChart({ symbol, preview, theme }: { symbol: keyof typeof symbols; preview: boolean; theme: "light" | "dark" | null }) {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
@@ -22,7 +27,7 @@ function SymbolChart({ symbol, preview, theme }: { symbol: keyof typeof symbols;
     script.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
     script.async = true;
     script.textContent = JSON.stringify({
-      autosize: true, symbol: symbols[symbol], interval: "D", timezone: "America/New_York", theme, style: "1", locale: "kr",
+      autosize: true, symbol: symbols[symbol].ticker, interval: "D", timezone: "America/New_York", theme, style: "1", locale: "kr",
       allow_symbol_change: false, hide_top_toolbar: preview, hide_side_toolbar: preview, withdateranges: !preview,
       save_image: false, calendar: false, support_host: "https://www.tradingview.com",
     });
@@ -41,9 +46,9 @@ function SymbolChart({ symbol, preview, theme }: { symbol: keyof typeof symbols;
     return () => { disposed = true; observer.disconnect(); window.clearTimeout(timeout); script.onerror = null; target.replaceChildren(); };
   }, [symbol, theme, preview, refresh]);
   return <section aria-labelledby={`chart-${symbol}`}>
-    <div className="chart-heading"><h3 id={`chart-${symbol}`}>{symbol}</h3><small>{symbol === "QQQ" ? "매수·매도 기준을 판단하는 종목" : symbol === "SPYM" ? "장기 적립 종목" : "거래 종목"}</small></div>
+    <div className="chart-heading"><h3 id={`chart-${symbol}`}>{symbol}</h3><small>{symbols[symbol].description}</small></div>
     <div ref={host} className="chart-canvas tradingview-host" aria-label={`${symbol} 시세 차트`} />
-    <p className="tradingview-widget-copyright"><a href={`https://www.tradingview.com/symbols/${symbols[symbol].replace(":", "-")}/`} target="_blank" rel="noreferrer"><span className="blue-text">{symbol} chart</span></a><span> by TradingView</span></p>
+    <p className="tradingview-widget-copyright"><a href={`https://www.tradingview.com/symbols/${symbols[symbol].ticker.replace(":", "-")}/`} target="_blank" rel="noreferrer"><span className="blue-text">{symbol} chart</span></a><span> by TradingView</span></p>
     {state === "loading" && <p className="data-source" role="status">TradingView 위젯을 불러오고 있습니다.</p>}
     {state === "error" && <p className="notice" role="status">TradingView 위젯을 불러오지 못했습니다. 위 링크에서 차트를 확인하거나 <button className="text-link" onClick={() => setRefresh((value) => value + 1)}>다시 불러오기</button>를 선택하세요.</p>}
   </section>;
@@ -57,7 +62,7 @@ export function PriceChart({ preview = false }: { preview?: boolean }) {
     update(); media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
-  const tickers = preview ? ["TQQQ"] as const : ["TQQQ", "QQQ", "SPYM"] as const;
+  const tickers = preview ? ["TQQQ"] as const : Object.keys(symbols) as (keyof typeof symbols)[];
   return <section className="panel chart-panel" aria-labelledby="chart-title">
     <div className="panel-heading"><div><p className="eyebrow">MARKET</p><h2 id="chart-title">{preview ? "TQQQ 시세 미리보기" : "종목별 시세 차트"}</h2></div><span className="badge">TradingView</span></div>
     <div className="chart-stack">{tickers.map((symbol) => <SymbolChart key={symbol} symbol={symbol} preview={preview} theme={theme} />)}</div>

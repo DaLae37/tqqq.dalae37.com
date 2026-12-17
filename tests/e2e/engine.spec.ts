@@ -52,7 +52,15 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(holding.getByRole("cell").nth(1).locator("time")).toHaveAttribute("datetime", "2026-11-10T17:30:00Z");
   await expect(holding.getByRole("cell").nth(1).locator("time")).toContainText("02:30:00 KST");
   await expect(page.getByRole("cell", { name: /현재 사이클 기준 단가/ })).toContainText("54.23 USD");
+  await expect(page.getByRole("heading", { name: "SPYM 적립 배정 잔액" })).toBeVisible();
+  await expect(page.getByText("SPYM 출금 대기 자금").locator("..")).toContainText("제공되지 않음");
+  await expect(page.getByRole("heading", { name: "연도별 실현손익" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ has: page.getByRole("cell", { name: "2026", exact: true }) })).toContainText("+324,500.125 KRW");
   await page.goto("/strategy");
+  await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
+  await expect(page.locator(".strip-version b")).toHaveText("v1.3");
+  await expect(page.locator(".strategy-panel .badge")).toHaveText("v1.3");
+  await expect(page.getByText("현재 전략 버전").locator("..").locator("dd")).toHaveText("1.3");
   await expect(page.locator(".strategy-panel")).toContainText("기존 주문의 접수·체결 여부 확인 중");
   await expect(page.locator(".strategy-panel dt").filter({ hasText: "현재 사이클 기준 단가" }).locator("..")).toContainText("54.23 USD");
   const evidence = page.locator(".strategy-guide .panel").last();
@@ -70,6 +78,8 @@ test("Status distinguishes read API readiness from trading module readiness", as
   await expect(reference).toContainText("이 평가의 기준선은 참고용입니다.");
   await page.getByRole("link", { name: "엔진 상태 상세 ↗" }).click();
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("PAUSE");
+  await expect(page.locator(".strip-parking .status-badge")).toHaveText("확인 불가");
+  await expect(page.locator(".strip-parking .status-badge")).toHaveAttribute("data-tone", "neutral");
   await expect(page.locator(".engine-strip > .status-badge")).toHaveAttribute("data-tone", "paused");
   await expect(page.getByRole("heading", { name: "모듈별 현재 상태" })).toBeVisible();
   const observation = page.locator(".health-list > div").filter({ has: page.getByText("마지막 관찰에서 확인할 항목", { exact: true }) });

@@ -1,5 +1,6 @@
 import "server-only";
 import { resourceSchemas, type Resource, type ResourceData, type DataResult, type Overview } from "../contracts.ts";
+import { supportsSgov } from "../holdings.ts";
 import { permitRead } from "./rate-limit.ts";
 import { engineToken, invalidateEngineToken } from "./engine-token.ts";
 
@@ -129,15 +130,19 @@ export async function overview(resources: readonly (keyof Overview)[] = ["status
   function load<R extends Resource>(key: keyof Overview, resource: R): Promise<DataResult<ResourceData<R>>> {
     return resources.includes(key) ? readResource(resource) : Promise.resolve(skipped);
   }
-  const [status, portfolio, versionRecords, annual, live, ready] = await Promise.all([
-    load("status", "status"), load("portfolio", "portfolio"), resources.includes("versions") ? records("strategy-versions") : skipped,
-    load("annual", "annual-pnl"), load("live", "live"), load("ready", "ready"),
+  const account = Promise.all([load("status", "status"), load("portfolio", "portfolio")]);
+  // The SGOV engine no longer publishes annual-pnl. Keep it for earlier engines only.
+  const [[status, portfolio], versionRecords, annual, live, ready] = await Promise.all([
+    account, resources.includes("versions") ? records("strategy-versions") : skipped,
+    account.then(([status, portfolio]) => supportsSgov({ status, portfolio }) || portfolio.data?.initialized === false
+      ? skipped : load("annual", "annual-pnl")),
+    load("live", "live"), load("ready", "ready"),
   ]);
   const versions = { ...versionRecords, data: versionRecords.data ? { items: versionRecords.data.items, limit: 200, offset: 0 } : null };
   return { status, portfolio, versions, annual, live, ready };
 }
 
-export async function records<R extends "orders" | "signals" | "order-events" | "tax-ledger" | "strategy-versions">(resource: R) {
+export async function records<R extends "orders" | "signals" | "order-events" | "strategy-versions">(resource: R) {
   const items: Array<ResourceData<R>["items"][number]> = [];
   for (let offset = 0; offset < 2000; offset += 200) {
     const result = await readResource(resource, 200, offset);

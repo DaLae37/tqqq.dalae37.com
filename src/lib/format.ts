@@ -1,6 +1,11 @@
+import type { DataResult } from "./contracts.ts";
 import { PreciseDecimal as Decimal } from "./decimal.ts";
 
 export type TimeZone = "Asia/Seoul" | "America/New_York";
+export function readFailure(result: DataResult<unknown>) {
+  if (!result.error) return null;
+  return result.error === "not_configured" ? "미연결" : "조회 실패";
+}
 export function money(value: string | null | undefined, currency = "USD"): string {
   if (value == null) return "제공되지 않음";
   // Group the original decimal string without converting it to binary floating point.
@@ -26,8 +31,8 @@ export const stateLabels: Record<string, string> = {
   ORDER_PENDING: "주문 대기", PENDING: "주문 대기", READY: "준비",
   REGULAR: "정규장", PRE_MARKET: "프리마켓", AFTER_MARKET: "애프터마켓", CLOSED: "휴장 / 장 종료",
   SMA_BUY: "SMA 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
-  SPYM_ACCUMULATE: "SPYM 적립", TAX_SELL: "절세 매도", TAX_REBUY: "절세 재매수",
-  EXTERNAL_BUY: "외부 매수", EXTERNAL_SELL: "외부 매도",
+  SPYM_ACCUMULATE: "SPYM 적립", EXTERNAL_BUY: "외부 매수", EXTERNAL_SELL: "외부 매도",
+  SGOV_BUY: "SGOV 파킹 매수", SGOV_SELL: "SGOV 파킹 매도",
   ORDER_CREATED: "주문 기록 생성", ORDER_SUBMITTED: "주문 전송 시도", ORDER_ACCEPTED: "증권사 주문 접수",
   ORDER_REJECTED: "주문 거절", FILL: "개별 체결", CANCEL_REQUESTED: "취소 요청", CANCEL_REJECTED: "취소 거절",
   RECONCILED: "주문 상태 대조", MARKET: "시장가", LIMIT: "지정가",

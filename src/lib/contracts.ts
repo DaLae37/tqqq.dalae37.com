@@ -17,7 +17,7 @@ const moduleState = z.object({
 const modules = z.object({
   runtime: moduleState, migration: moduleState, db: moduleState, schema: moduleState,
   broker: moduleState, execution_lease: moduleState, decision: moduleState, order_management: moduleState,
-  orders: moduleState, history: moduleState, tax: moduleState, read_api: moduleState,
+  orders: moduleState, history: moduleState, parking: moduleState.catch(undefined), read_api: moduleState,
 }).optional();
 const dependencyDiagnostics = z.object({ db: diagnostic, api: diagnostic, schema: diagnostic }).nullish();
 const signal = z.object({
@@ -42,6 +42,7 @@ const holdingValuation = z.object({
 });
 export const statusSchema = z.object({
   mode: z.enum(["pause", "start", "test", "stop"]), orders_enabled: z.boolean(),
+  sgov_parking_enabled: z.boolean().nullish().catch(undefined),
   dry_run: z.boolean().optional(), health: z.object({ db: z.boolean(), api: z.boolean(), schema: z.boolean().optional() }),
   reason: maybeText, last_check_at: timestamp.nullish(), last_evaluation_at: timestamp.nullish(),
   api_health_checked: z.boolean().optional(), api_health_checked_at: timestamp.nullish(),
@@ -50,8 +51,14 @@ export const statusSchema = z.object({
   live_profile_configured: z.boolean().optional(), migration_in_progress: z.boolean().optional(),
   extended_hours_verified: z.boolean().optional(), last_error: maybeText, last_start_error: maybeText,
   last_error_details: diagnostic, last_start_error_details: diagnostic, last_worker_error_details: diagnostic,
-  health_error_details: dependencyDiagnostics, last_health_error_details: dependencyDiagnostics, tax_status: maybeText,
-  holdings_valuation: z.object({ observed_at: timestamp, TQQQ: holdingValuation, SPYM: holdingValuation }).nullish().catch(undefined),
+  health_error_details: dependencyDiagnostics, last_health_error_details: dependencyDiagnostics,
+  holdings_valuation: z.object({
+    observed_at: timestamp, TQQQ: holdingValuation, SPYM: holdingValuation,
+    SGOV: holdingValuation.extend({
+      market_value_usd: maybeDecimal.catch(undefined), unrealized_pnl_usd: maybeDecimal.catch(undefined),
+      average_price_usd: maybeDecimal.catch(undefined),
+    }).optional().catch(undefined),
+  }).nullish().catch(undefined),
   spym_holding: z.object({
     quantity: integer.positive(), average_price_usd: z.string().regex(/^\d{1,26}(?:\.\d{1,6})?$/).refine(value => /[1-9]/.test(value)),
     observed_at: timestamp,
@@ -64,7 +71,8 @@ export const statusSchema = z.object({
     trend_reference: trendReferenceSchema.nullish(), modules,
     trend_buffer: z.object({ buy: decimal, sell: decimal, steps: integer, expires_at: timestamp.nullish() }).optional(),
     funding: z.object({ mode: maybeText, cash: maybeDecimal, settled_cash: maybeDecimal, orderable: maybeDecimal,
-      trading_cash: maybeDecimal, protected_cash: maybeDecimal, funding_debit: maybeDecimal }).optional(),
+      trading_cash: maybeDecimal, protected_cash: maybeDecimal, funding_debit: maybeDecimal,
+      withdrawal_cash: maybeDecimal.catch(undefined), parked_sgov: integer.optional().catch(undefined) }).optional(),
   }).nullish(),
 });
 
@@ -75,14 +83,16 @@ const cycleSchema = z.object({
 });
 const snapshotSchema = z.object({
   at: timestamp.optional(), cash: maybeDecimal, settled_cash: maybeDecimal, orderable: maybeDecimal,
-  equity: maybeDecimal, currency: maybeText, tqqq: integer.optional(), spym: integer.optional(),
+  equity: maybeDecimal, currency: maybeText, tqqq: integer.optional(), spym: integer.optional(), sgov: integer.optional().catch(undefined),
   funding_mode: maybeText, funding_fx_rate: maybeDecimal, other_currency_collateral: maybeDecimal,
 });
 export const portfolioSchema = z.object({
   initialized: z.boolean().optional(), strategy_version: maybeText, halted: z.boolean().optional(),
   revision: integer.optional(), halt_reason: maybeText,
   portfolio: z.object({
-    tqqq: integer, spym: integer, trading_cash: decimal, profit_cash: decimal, tax_cash: decimal,
+    tqqq: integer, spym: integer, trading_cash: decimal, profit_cash: decimal,
+    sgov: integer.optional().catch(undefined), parked_sgov: integer.optional().catch(undefined),
+    sgov_cash_pending: z.enum(["BUY", "SELL"]).nullish().catch(undefined), withdrawal_cash: maybeDecimal.catch(undefined),
     funding_debit: decimal.optional(), integrated_orderable: maybeDecimal,
     spym_lots: z.array(z.object({ fill_id: text, available_day: text, amount: decimal })),
     spym_transfer_confirmed_at: timestamp.nullish(),
@@ -91,8 +101,10 @@ export const portfolioSchema = z.object({
   daily_snapshots: z.record(z.string(), snapshotSchema).optional(),
 });
 
+const tradeReason = z.enum(["SMA_BUY", "SMA_SELL", "TAKE_PROFIT", "SPYM_BUY", "SPYM_ACCUMULATE",
+  "SGOV_BUY", "SGOV_SELL", "EXTERNAL_BUY", "EXTERNAL_SELL", "STOP_LOSS"]);
 export const tradeSchema = z.object({
-  id: text, parent_id: maybeText, symbol: text, reason: maybeText, side: maybeText,
+  id: text, parent_id: maybeText, symbol: text, reason: tradeReason.nullish().catch(undefined), side: maybeText,
   quantity: integer.nullish(), filled_quantity: integer, signal_price: maybeDecimal, actual_price: maybeDecimal,
   order_type: maybeText, limit_price: maybeDecimal, session: maybeText, source_day: maybeText,
   strategy_version: maybeText, status: text, broker_id: maybeText, cycle_id: maybeText,
@@ -119,26 +131,22 @@ export const versionSchema = z.object({
     trend_buffer_reset_days: integer.optional(),
   }).nullish(),
 }).transform(({ strategy_version_id, version, ...rest }) => ({ ...rest, version_id: strategy_version_id, strategy_version: version }));
-export const taxSchema = z.object({
-  id: text, tax_year: integer, recognized_day: maybeText, symbol: text, quantity: integer,
-  proceeds_krw: maybeDecimal, cost_krw: maybeDecimal, expenses_krw: maybeDecimal, realized_krw: maybeDecimal,
-  verification_status: text, order_event_id: maybeText, rebuy_quantity: integer,
-});
 export const annualSchema = z.object({ year: integer, verified_broker_pnl_krw: decimal,
-  pending_count: integer, external_pnl_complete: z.boolean() });
+  pending_count: integer });
 function page<T extends z.ZodType>(item: T) {
   return z.object({ items: z.array(item).max(200), limit: integer, offset: integer });
 }
 export const resourceSchemas = {
   status: statusSchema, portfolio: portfolioSchema, signals: page(tradeSchema), orders: page(tradeSchema),
   fills: page(eventSchema), "order-events": page(eventSchema), "open-orders": page(tradeSchema),
-  errors: page(tradeSchema), "tax-ledger": page(taxSchema),
+  errors: page(tradeSchema),
   "annual-pnl": z.object({ items: z.array(annualSchema) }), "strategy-versions": page(versionSchema),
   live: z.object({ ok: z.boolean() }), ready: z.object({ ok: z.boolean() }),
 };
 export type Resource = keyof typeof resourceSchemas;
 export type ResourceData<R extends Resource> = z.infer<(typeof resourceSchemas)[R]>;
 export type Status = z.infer<typeof statusSchema>;
+export type HoldingValuation = z.infer<typeof holdingValuation>;
 export type Portfolio = z.infer<typeof portfolioSchema>;
 export type Trade = z.infer<typeof tradeSchema>;
 export type OrderEvent = z.infer<typeof eventSchema>;

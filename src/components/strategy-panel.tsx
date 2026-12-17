@@ -1,4 +1,4 @@
-import { trendSignalLabel } from "@/lib/strategy-reference";
+import { strategyVersionLabel, trendSignalLabel } from "@/lib/strategy-reference";
 import { PreciseDecimal as Decimal } from "@/lib/decimal";
 import type { Overview } from "@/lib/contracts";
 import { money, percent, time } from "@/lib/format";
@@ -14,14 +14,15 @@ export function StrategyPanel({ data }: { data: Overview }) {
   const lots = data.portfolio.data?.portfolio?.spym_lots;
   const budget = lots ? lots.reduce((sum, lot) => sum.plus(lot.amount), new Decimal(0)).toString() : null;
   return <aside className="panel strategy-panel">
-    <div className="panel-heading"><div><p className="eyebrow">STRATEGY</p><h2>전략 상태</h2></div><span className="badge">v{status?.strategy_version ?? "—"}</span></div>
+    <div className="panel-heading"><div><p className="eyebrow">STRATEGY</p><h2>전략 상태</h2></div><span className="badge">{strategyVersionLabel(data.status, "v")}</span></div>
     <div className="signal-summary"><span className="status-dot" /><div><strong>{trendSignalLabel(assessment)}</strong><small>QQQ {config?.sma_period ? `SMA${config.sma_period}` : "SMA"} / 신호 판단용</small></div></div>
     <dl className="compact-list"><div><dt>현재 매수 / 매도 완충</dt><dd>{percent(assessment?.trend_buffer?.buy)} / {percent(assessment?.trend_buffer?.sell)}</dd></div>
       {assessment?.trend_buffer?.expires_at && <div><dt>완충 확대 만료</dt><dd>{time(assessment?.trend_buffer?.expires_at)}</dd></div>}
       {cycle && <><div><dt>TQQQ 사이클</dt><dd>{cycle.id}</dd></div>
       <div><dt>현재 사이클 기준 단가</dt><dd>{money(cycle.entry_price)}</dd></div>
       <div><dt>현재 잔여 수량</dt><dd>{cycle.remaining}주</dd></div></>}
-      <div><dt>SPYM 배정 예산</dt><dd>{money(budget)}</dd></div></dl>
+      <div><dt>SPYM 배정 예산</dt><dd>{money(budget)}</dd></div>
+      {assessment?.funding?.parked_sgov != null && <div><dt>마지막 평가 시 SGOV 파킹</dt><dd>{assessment.funding.parked_sgov}주</dd></div>}</dl>
     {cycle && config && <><p className="small-title">분할 익절 진행</p>
     <div className="profit-steps">{config.steps.map((step) => {
       const completed = cycle.completed.some((key) => { try { return new Decimal(key).eq(step.threshold); } catch { return false; } });

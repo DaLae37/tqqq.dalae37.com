@@ -1,12 +1,12 @@
 # 200TQQQ
 
-메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ·SPYM 자동매매 대시보드입니다. 엔진 상태, 전략 판단, 실제 주문과 보유 자산을 로그인 없이 확인할 수 있습니다. [대시보드 열기](https://tqqq.dalae37.com)
+메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ·SPYM·SGOV 자동매매 대시보드입니다. 엔진 상태, 전략 판단, 실제 주문과 보유 자산을 로그인 없이 확인할 수 있습니다. [대시보드 열기](https://tqqq.dalae37.com)
 
 ## 전략과 시세
 
-[거래 엔진](https://github.com/DaLae37/tqqq.dalae37.com-engine)은 QQQ의 확정 종가와 200거래일 이동평균을 비교해 TQQQ를 매매합니다. TQQQ를 분할 익절하면 회수한 원금은 SPYM 매수 예산으로 배정하고, 수익금은 현금으로 남깁니다. [매매 전략](docs/guides/STRATEGY.md)
+[거래 엔진](https://github.com/DaLae37/tqqq.dalae37.com-engine)은 QQQ의 확정 종가와 200거래일 이동평균을 비교해 TQQQ를 매매합니다. TQQQ를 분할 익절하면 회수한 원금은 SPYM 매수 예산으로 배정하고, 수익금은 현금으로 남깁니다. 파킹을 켜 두면 TQQQ 매수 대기 자금으로 SGOV를 매수할 수 있습니다. [매매 전략 1.4](docs/guides/STRATEGY.md)
 
-Dashboard에는 엔진이 마지막으로 확인한 QQQ 종가와 매수·매도 기준선이 표시됩니다. Market에서는 TQQQ, QQQ, SPYM 차트를 위에서 아래로 볼 수 있습니다. 시세와 거래량은 [TradingView 공식 위젯](https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/)이 제공합니다.
+Dashboard에는 엔진이 마지막으로 확인한 QQQ 종가와 매수·매도 기준선이 표시됩니다. Market에서는 TQQQ, QQQ, SPYM, SGOV 차트를 위에서 아래로 볼 수 있습니다. 시세와 거래량은 [TradingView 공식 위젯](https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/)이 제공합니다.
 
 ## 문서
 

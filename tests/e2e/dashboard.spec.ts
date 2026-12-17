@@ -38,14 +38,15 @@ test("engine guide works without a connection and leads to the status page", asy
   }
 });
 
-test("Market stacks all three official charts in order and follows the site theme without engine data", async ({ page }) => {
+test("Market stacks all four official charts in order and follows the site theme without engine data", async ({ page }) => {
   await page.goto("/market");
-  const symbols = ["NASDAQ:TQQQ", "NASDAQ:QQQ", "AMEX:SPYM"];
+  const symbols = ["NASDAQ:TQQQ", "NASDAQ:QQQ", "AMEX:SPYM", "NYSE:SGOV"];
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     for (const symbol of symbols) {
       const ticker = symbol.split(":")[1];
       const chart = page.getByRole("region", { name: ticker, exact: true });
+      await expect(chart.getByRole("link")).toHaveAttribute("href", `https://www.tradingview.com/symbols/${symbol.replace(":", "-")}/`);
       await expect(chart.getByTitle(`${ticker} 시세 — TradingView 공식 위젯`)).toBeVisible();
       const script = chart.locator(`script[src="${widgetScript}"]`);
       await expect.poll(async () => JSON.parse((await script.textContent())!)).toMatchObject({
@@ -57,7 +58,7 @@ test("Market stacks all three official charts in order and follows the site them
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     const frames = page.locator(".chart-panel iframe");
-    await expect(frames).toHaveCount(3);
+    await expect(frames).toHaveCount(symbols.length);
     const rects = await frames.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
     for (let i = 1; i < rects.length; i++) {
       expect(rects[i].top).toBeGreaterThan(rects[i - 1].bottom);
@@ -119,10 +120,10 @@ for (const width of [1440, 768, 390, 320]) {
       await link.click(); await expect(page).toHaveURL(path); await expect(link).toHaveAttribute("aria-current", "page");
       const descriptions: Record<string, string> = {
         Strategy: "TQQQ 200d MA 기반 매매 전략 소개입니다.",
-        Engine: "메리츠증권 Super365 계좌에서 TQQQ와 SPYM을 매매하는 엔진의 동작 원리입니다.",
-        Market: "TradingView 공식 위젯으로 TQQQ·QQQ·SPYM의 시세와 거래량을 확인합니다.",
-        Trades: "TQQQ와 SPYM의 주문을 종목·기간·상태별로 찾아보고, 각 주문의 체결 내역을 확인할 수 있습니다.",
-        Portfolio: "TQQQ와 SPYM을 얼마나 보유하고 있는지, 계좌의 평가금액과 실현손익은 얼마인지 보여줍니다. SPYM 매수에 쓸 수 있는 예산도 확인할 수 있습니다.",
+        Engine: "메리츠증권 Super365 계좌에서 TQQQ 매매와 SPYM 적립, SGOV 파킹을 처리하는 엔진의 동작 원리입니다.",
+        Market: "TradingView 공식 위젯으로 TQQQ·QQQ·SPYM·SGOV의 시세와 거래량을 확인합니다.",
+        Trades: "TQQQ·SPYM·SGOV 주문을 종목·기간·상태별로 찾고 개별 체결 내역을 확인합니다.",
+        Portfolio: "종목별 보유 수량과 평가손익, SPYM 적립 예산과 SGOV에 파킹한 금액을 확인합니다.",
         Status: "엔진이 실행 중인지, 메리츠증권과 연결되어 있는지 확인합니다. 주문이 보류된 경우에는 마지막 평가 사유를 볼 수 있습니다.",
         Dashboard: "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ자동매매 대시보드입니다.",
       };
@@ -138,6 +139,16 @@ for (const width of [1440, 768, 390, 320]) {
       if (name === "Strategy") {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Strategy");
         await expect(page.getByRole("heading", { name: "QQQ SMA200으로 판단하고 TQQQ를 매매" })).toBeVisible();
+        await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
+        await expect(page.locator(".strip-version b")).toHaveText("미연결");
+        const parking = page.locator(".strategy-guide .panel").filter({ has: page.getByRole("heading", { name: "SGOV 달러 파킹" }) });
+        await expect(parking.locator("ol li")).toHaveCount(6);
+        await expect(parking.locator("ol li").nth(1)).toContainText("추가로 체결된 수량");
+        await expect(parking.locator("ol li").nth(4)).toContainText("여전히 유효한지");
+        await expect(page.getByText(/매도일 다음 미국 거래일부터 5거래일/)).toBeVisible();
+        for (const table of await page.locator(".strategy-guide .table-scroll").all()) {
+          expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        }
         await expect(page.getByText("확대 2회", { exact: true })).toBeVisible();
         await expect(page.getByText("이후 +100%마다", { exact: true })).toBeVisible();
         await page.emulateMedia({ colorScheme: "light" });
@@ -148,6 +159,7 @@ for (const width of [1440, 768, 390, 320]) {
           })).toBe(1);
         }
         await page.locator(".strategy-guide > .panel").first().screenshot({ path: `test-results/strategy-opening-${width}.png` });
+        await parking.screenshot({ path: `test-results/strategy-parking-${width}.png` });
         await page.screenshot({ path: `test-results/strategy-${width}-light.png`, fullPage: true });
         await page.emulateMedia({ colorScheme: "dark" });
         await page.screenshot({ path: `test-results/strategy-${width}-dark.png`, fullPage: true });

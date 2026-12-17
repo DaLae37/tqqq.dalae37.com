@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:https";
@@ -10,14 +11,16 @@ const env = { ...process.env, DATA_ADAPTER: "disabled" };
 let upstream, directory;
 if (process.argv.includes("--engine")) {
   // Test-only HTTPS upstream and Secrets Manager endpoint. No real account or AWS calls.
-  const { mockResource } = await import("../tests/fixtures.ts");
+  const { mockResource, sgovResource, sgovStatusFile } = await import("../tests/fixtures.ts");
+  const sgov = process.argv.includes("--sgov");
   directory = await mkdtemp(join(tmpdir(), "dashboard-e2e-"));
   const key = join(directory, "key.pem"), cert = join(directory, "cert.pem"), config = join(directory, "openssl.cnf");
   await writeFile(config, "[req]\ndistinguished_name=dn\nx509_extensions=extensions\nprompt=no\n[dn]\nCN=localhost\n[extensions]\nsubjectAltName=IP:127.0.0.1,DNS:localhost\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,digitalSignature,keyEncipherment,keyCertSign\nextendedKeyUsage=serverAuth\n");
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-config", config, "-keyout", key, "-out", cert], { stdio: "ignore" });
   const token = "synthetic-e2e-engine-secret-must-stay-server-side";
   const secretId = "arn:aws:secretsmanager:ap-northeast-2:000000000000:secret:synthetic-read";
-  const resources = new Set(["status", "portfolio", "signals", "orders", "fills", "order-events", "strategy-versions", "annual-pnl", "tax-ledger", "open-orders", "errors", "live", "ready"]);
+  const resources = new Set(["status", "portfolio", "signals", "orders", "fills", "order-events", "strategy-versions", "annual-pnl", "open-orders", "errors", "live", "ready"]);
+  if (sgov) resources.delete("annual-pnl");
   upstream = createServer({ key: await readFile(key), cert: await readFile(cert) }, async (request, response) => {
     response.setHeader("Content-Type", "application/json");
     if (request.method === "POST" && request.headers["x-amz-target"] === "secretsmanager.GetSecretValue") {
@@ -29,8 +32,12 @@ if (process.argv.includes("--engine")) {
     const url = new URL(request.url, "https://localhost");
     const resource = /^(?:\/v1|\/health)\/([a-z-]+)$/.exec(url.pathname)?.[1];
     if (request.method !== "GET" || (!["live", "ready"].includes(resource) && request.headers.authorization !== `Bearer ${token}`) || !resources.has(resource)) { response.writeHead(403).end("{}"); return; }
-    const payload = mockResource(resource, Number(url.searchParams.get("limit") ?? 100), Number(url.searchParams.get("offset") ?? 0));
-    if (resource === "status") payload.last_check_at = new Date().toISOString();
+    const payload = (sgov ? sgovResource : mockResource)(resource, Number(url.searchParams.get("limit") ?? 100), Number(url.searchParams.get("offset") ?? 0));
+    if (resource === "status") {
+      // Only the isolated SGOV test upstream changes during refresh tests.
+      if (sgov && existsSync(sgovStatusFile)) Object.assign(payload, JSON.parse(await readFile(sgovStatusFile, "utf8")));
+      payload.last_check_at = new Date().toISOString();
+    }
     response.end(JSON.stringify(payload));
   });
   await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));

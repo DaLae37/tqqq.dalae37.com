@@ -1,21 +1,22 @@
 import type { Overview, Status } from "@/lib/contracts";
 import { time } from "@/lib/format";
-import { assessmentWait } from "@/lib/execution-wait";
+import { assessmentWait, diagnosticLabel } from "@/lib/execution-wait";
 import { DataState } from "@/components/data-state";
-import { StatusBadge, modeTone, type StatusTone } from "@/components/status-badge";
+import { EnabledBadge, StatusBadge, modeTone, type StatusTone } from "@/components/status-badge";
 
 export function HealthPanel({ data }: { data: Overview }) {
   const status = data.status.data;
   const wait = assessmentWait(status?.assessment);
   function state(value: boolean | undefined) { return <StatusBadge tone={value == null ? "neutral" : value ? "healthy" : "error"}>{value == null ? "확인 불가" : value ? "정상" : "준비되지 않음"}</StatusBadge>; }
-  function enabled(value: boolean | undefined) { return <StatusBadge tone={value == null ? "neutral" : value ? "active" : "paused"}>{value == null ? "확인 불가" : value ? "활성" : "비활성"}</StatusBadge>; }
-  function error(value: string | null | undefined) { return <span className={value ? "health-error" : "muted"}>{value ?? (status ? "없음" : "확인 불가")}</span>; }
+  function error(value: string | null | undefined) { return <span className={value ? "health-error" : "muted"}>{diagnosticLabel(value) ?? (status ? "없음" : "확인 불가")}</span>; }
   function diagnostic(value: Status["last_error_details"]) {
-    return value ? [value.stage, value.code, value.response_code, value.http_status, value.aws_error_code].filter((item) => item != null).join(" / ") || "진단 코드 없음" : "진단 코드 없음";
+    return value ? [diagnosticLabel(value.stage), diagnosticLabel(value.code), value.response_code, value.http_status, value.aws_error_code].filter((item) => item != null).join(" / ") || "진단 코드 없음" : "진단 코드 없음";
   }
   const moduleNames = { runtime: "거래 실행 환경", migration: "마이그레이션", db: "거래 DB", schema: "거래 스키마",
     broker: "메리츠 연결", execution_lease: "실행 권한", decision: "전략 판단", order_management: "기존 주문 관리",
-    orders: "신규 주문", history: "거래 기록", tax: "세금 처리", read_api: "읽기 API" };
+    orders: "신규 주문", history: "거래 기록", parking: "SGOV 파킹", read_api: "읽기 API" };
+  const modules = { ...status?.modules };
+  if (!modules.parking && status?.assessment?.modules?.parking) modules.parking = status.assessment.modules.parking;
   const moduleStates = { idle: "대기", ready: "정상", blocked: "차단", error: "오류" };
   const moduleTones: Record<keyof typeof moduleStates, StatusTone> = { idle: "neutral", ready: "healthy", blocked: "paused", error: "error" };
   const rows: Array<[string, React.ReactNode, string]> = [
@@ -27,8 +28,8 @@ export function HealthPanel({ data }: { data: Overview }) {
     ["메리츠 API 마지막 점검", time(status?.api_health_checked_at), status?.api_health_checked == null ? "점검 여부 미제공" : status.api_health_checked ? "최근 루프에서 점검" : "최근 루프에서 점검 생략"],
     ["메리츠 연결 연속 실패", <span className={status?.consecutive_api_failures ? "health-error" : ""}>{status?.consecutive_api_failures == null ? "미제공" : `${status.consecutive_api_failures}회`}</span>, "점검 생략은 실패 횟수에 포함하지 않음"],
     ["실행 모드", <StatusBadge tone={modeTone(status?.mode)}>{status?.mode ?? "확인 불가"}</StatusBadge>, "pause에서는 주문을 쉬고 계좌와 시세를 관찰합니다."],
-    ["실거래 설정", enabled(status?.live_trading_enabled), "주문 가능 여부는 아래 ‘현재 주문 활성화’에서 확인"],
-    ["현재 주문 활성화", enabled(status?.orders_enabled), status?.reason ?? "확인 불가"],
+    ["실거래 설정", <EnabledBadge value={status?.live_trading_enabled} />, "주문 가능 여부는 아래 ‘현재 주문 활성화’에서 확인"],
+    ["현재 주문 활성화", <EnabledBadge value={status?.orders_enabled} />, diagnosticLabel(status?.reason) ?? "확인 불가"],
     ["마지막 연결 확인", time(status?.last_check_at), "Asia/Seoul"],
     ["마지막 전략 평가", time(status?.last_evaluation_at), "Asia/Seoul"],
     ["마지막 오류", error(status?.last_error), diagnostic(status?.last_error_details)],
@@ -40,9 +41,10 @@ export function HealthPanel({ data }: { data: Overview }) {
     <p className="notice">‘읽기 API 준비’는 대시보드가 엔진 데이터를 조회할 수 있는지를 나타냅니다. 실제 주문 가능 여부는 ‘현재 주문 활성화’와 보류 사유를 함께 확인하세요.</p>
     <dl className="health-list">{rows.map(([name, value, source]) => <div key={name}><dt>{name}</dt><dd>{value}</dd><dd className="muted">{source}</dd></div>)}</dl>
     <h3 className="small-title">모듈별 현재 상태</h3>
-    {Object.keys(status?.modules ?? {}).length ? <div className="table-scroll"><table><thead><tr><th>모듈</th><th>상태</th><th>대기 조건 / 진단</th><th>마지막 점검 KST</th><th>마지막 성공 KST</th></tr></thead><tbody>{Object.entries(status?.modules ?? {}).map(([name, module]) => module && <tr key={name}>
-      <td>{moduleNames[name as keyof typeof moduleNames]}</td><td><StatusBadge tone={moduleTones[module.status]}>{moduleStates[module.status]}</StatusBadge></td>
-      <td>{[module.reason, ...module.blocked_by.map((item) => moduleNames[item as keyof typeof moduleNames] ?? item), module.last_error_details ? diagnostic(module.last_error_details) : null].filter(Boolean).join(" / ") || "없음"}</td>
+    {Object.values(modules).some(Boolean) ? <div className="table-scroll" tabIndex={0} role="region" aria-label="모듈별 상태 표"><table><thead><tr><th>모듈</th><th>상태</th><th>대기 조건 / 진단</th><th>마지막 점검 KST</th><th>마지막 성공 KST</th></tr></thead><tbody>{Object.entries(modules).map(([name, module]) => module && <tr key={name}>
+      <td>{moduleNames[name as keyof typeof moduleNames]}{name === "parking" && !status?.modules?.parking && <small>마지막 평가 기준</small>}</td>
+      <td><StatusBadge tone={moduleTones[module.status]}>{name === "parking" && module.status === "blocked" ? "보류" : moduleStates[module.status]}</StatusBadge></td>
+      <td className="module-diagnostic">{[diagnosticLabel(module.reason), ...module.blocked_by.map((item) => moduleNames[item as keyof typeof moduleNames] ?? diagnosticLabel(item)), module.last_error_details ? diagnostic(module.last_error_details) : null].filter(Boolean).join(" / ") || "없음"}</td>
       <td>{time(module.last_check_at)}</td><td>{time(module.last_success)}</td>
     </tr>)}</tbody></table></div> : <p className="footnote">모듈별 상태가 제공되지 않았습니다.</p>}
     <p className="footnote">‘마지막 성공’에는 가장 최근에 점검을 통과한 시각이 남습니다. 지금 정상인지는 ‘상태’ 열에서 확인하세요.</p>

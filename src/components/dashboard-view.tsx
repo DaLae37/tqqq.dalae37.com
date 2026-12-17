@@ -1,9 +1,9 @@
-import { trendSignalLabel } from "@/lib/strategy-reference";
+import { strategyVersionLabel, trendSignalLabel } from "@/lib/strategy-reference";
 import { StrategyGuide } from "@/components/strategy-guide";
-import { StatusBadge, modeTone } from "@/components/status-badge";
+import { EnabledBadge, StatusBadge, modeTone } from "@/components/status-badge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { overview, records, readResource } from "@/lib/server/engine";
+import { overview, records } from "@/lib/server/engine";
 import { SummaryCards } from "@/components/summary-cards";
 import { StrategyReference } from "@/components/strategy-reference";
 import { StrategyPanel } from "@/components/strategy-panel";
@@ -33,18 +33,16 @@ export async function DashboardView({ segments }: { segments: string[] }) {
   const description = {
     "": "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ자동매매 대시보드입니다.",
     strategy: "TQQQ 200d MA 기반 매매 전략 소개입니다.",
-    market: "TradingView 공식 위젯으로 TQQQ·QQQ·SPYM의 시세와 거래량을 확인합니다.",
-    trades: segments[1] ? "선택한 주문의 접수·상태 변경과 실제 체결 내역을 확인합니다." : "TQQQ와 SPYM의 주문을 종목·기간·상태별로 찾아보고, 각 주문의 체결 내역을 확인할 수 있습니다.",
-    portfolio: "TQQQ와 SPYM을 얼마나 보유하고 있는지, 계좌의 평가금액과 실현손익은 얼마인지 보여줍니다. SPYM 매수에 쓸 수 있는 예산도 확인할 수 있습니다.",
+    market: "TradingView 공식 위젯으로 TQQQ·QQQ·SPYM·SGOV의 시세와 거래량을 확인합니다.",
+    trades: segments[1] ? "선택한 주문의 접수·상태 변경과 실제 체결 내역을 확인합니다." : "TQQQ·SPYM·SGOV 주문을 종목·기간·상태별로 찾고 개별 체결 내역을 확인합니다.",
+    portfolio: "종목별 보유 수량과 평가손익, SPYM 적립 예산과 SGOV에 파킹한 금액을 확인합니다.",
     status: "엔진이 실행 중인지, 메리츠증권과 연결되어 있는지 확인합니다. 주문이 보류된 경우에는 마지막 평가 사유를 볼 수 있습니다.",
   }[section];
   const stale = Boolean(status?.last_check_at && Date.now() - Date.parse(status.last_check_at) > 120000);
   let content: React.ReactNode;
   if (section === "status") content = <HealthPanel data={data} />;
-  else if (section === "portfolio") {
-    const ledger = await readResource("tax-ledger", 200);
-    content = <><SummaryCards data={data} /><PortfolioPanel data={data} ledger={ledger.data} /><DataState result={ledger} name="최근 세무 원장 최대 200건" /></>;
-  } else if (section === "strategy") {
+  else if (section === "portfolio") content = <><SummaryCards data={data} /><PortfolioPanel data={data} /></>;
+  else if (section === "strategy") {
     content = <div className="page-sections"><StrategyGuide data={data} /><StrategyPanel data={data} /><div className="strategy-copy"><p className="footnote">시세 차트는 TradingView 공식 위젯에서 제공합니다.</p><p className="footnote">위젯의 현재 시세와 엔진이 평가한 확정 종가·SMA·기준선은 시점과 출처가 다를 수 있습니다.</p></div></div>;
   } else if (section === "market") content = <PriceChart />;
   else {
@@ -95,8 +93,11 @@ export async function DashboardView({ segments }: { segments: string[] }) {
   return <div className="dashboard-page">
     <header className="page-heading"><div><p className="eyebrow">{section ? section.toUpperCase() : "DASHBOARD"}</p><h1>{title}</h1><p>{description}</p></div><RefreshControl /></header>
     <div className="engine-strip"><StatusBadge tone={data.status.error || stale ? "neutral" : modeTone(status?.mode)}>{data.status.error ? "상태 확인 불가" : `${status?.mode.toUpperCase() ?? "—"}${stale ? " / 관측 오래됨" : ""}`}</StatusBadge>
-      <span className="strip-orders">{status && !data.status.error ? <>주문 <StatusBadge tone={stale ? "neutral" : status.orders_enabled ? "active" : "paused"}>{stale ? "확인 필요" : status.orders_enabled ? "활성" : "비활성"}</StatusBadge>{status.mode === "pause" && <span className="strip-label">관찰 중</span>}</> : "엔진 연결을 확인하세요"}</span>
-      <span className="strip-divider" /><span className="strip-version"><span className="strip-label">전략</span> <b>v{status?.strategy_version ?? "—"}</b></span>
+      <span className="strip-orders">{status && !data.status.error ? <>주문 {stale ? <StatusBadge tone="neutral">확인 필요</StatusBadge> : <EnabledBadge value={status.orders_enabled} />}{status.mode === "pause" && <span className="strip-label">관찰 중</span>}</> : "엔진 연결을 확인하세요"}</span>
+      <span className="strip-strategy">
+        <span className="strip-parking">SGOV 파킹 <EnabledBadge value={status?.sgov_parking_enabled} /></span>
+        <span className="strip-divider" /><span className="strip-version"><span className="strip-label">전략</span> <b>{strategyVersionLabel(data.status, "v")}</b></span>
+      </span>
       <span className="strip-time"><span className="strip-label">마지막 데이터 갱신</span> <time>{time(data.status.error ? null : data.status.fetchedAt)} KST</time></span>
       {section === "status" ? <Link className="text-link" href="/engine">엔진 동작 원리 ↗</Link> : <Link className="text-link" href="/status">엔진 상태 상세 ↗</Link>}</div>
     <DataState result={data.status} name="엔진" />{data.status.error && <p className="notice">엔진의 현재 상태를 불러오지 못했습니다. 잠시 후 다시 조회해 주세요.</p>}{content}

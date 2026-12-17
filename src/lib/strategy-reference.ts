@@ -1,6 +1,11 @@
 import type { Overview, Status } from "./contracts.ts";
-import { label, threshold } from "./format.ts";
+import { label, readFailure, threshold } from "./format.ts";
 import { PreciseDecimal as Decimal } from "./decimal.ts";
+
+export function strategyVersionLabel(status: Overview["status"], prefix = "") {
+  const version = status.data?.strategy_version;
+  return readFailure(status) ?? (version && version !== "unavailable" ? prefix + version : "미제공");
+}
 
 export function trendSignalLabel(assessment: Status["assessment"]) {
   if (assessment?.trend_reference?.status === "unavailable") return "판단 보류";

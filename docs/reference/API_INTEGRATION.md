@@ -6,18 +6,24 @@
 
 | 화면 | 엔진 GET | 사용처 |
 |---|---|---|
-| Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions`, `/v1/annual-pnl`, `/v1/orders` | 모드, 평가 기준선·보류 사유, 자산·손익 요약, 최근 주문 |
+| Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions`, `/v1/orders` | 모드, SGOV 파킹 설정, 평가 기준선·보류 사유, 자산·손익 요약, 최근 주문 |
 | Strategy | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions` | 마지막 판단 근거, 완충 폭, 사이클과 익절 단계 |
 | Engine | 없음 | 기술 스택과 주문 흐름도. 엔진 연결 없이 표시 |
 | Market | `/v1/status` | 상단 엔진 상태. 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
 | Trades | `/v1/status`, `/v1/orders`. 상세는 `/v1/signals`, `/v1/order-events` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
-| Portfolio | `/v1/status`, `/v1/portfolio`, `/v1/annual-pnl`, `/v1/tax-ledger` | 장부 수량·입고 확인, 예산, 검증 손익·최근 세무 원장 200건 |
+| Portfolio | `/v1/status`, `/v1/portfolio` | 보유 수량·평가손익, SPYM 적립·출금 대기 자금, SGOV 파킹 |
 | Status | `/v1/status`, `/health/live`, `/health/ready` | 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
 
+- SGOV를 지원하는 엔진에는 `/v1/annual-pnl`이 없다. Dashboard와 Portfolio는 장부·평가·모듈·자금 응답에 SGOV 필드가 있으면 이 조회를 생략한다. 이전 엔진의 연도별 손익은 USD 평가손익과 분리한다.
 - 공개 BFF는 `/api/dashboard/<resource>`를 사용한다. 화면에서 직접 사용하지 않는 `fills`, `open-orders`, `errors`도 페이지 조회를 지원한다. `live`와 `ready`는 엔진의 `/health/*`에 연결한다.
 - `/api/dashboard/overview`는 전체 요약, `/api/dashboard/trades`는 주문·이벤트 묶음을 반환한다. 두 집계 경로는 쿼리 파라미터를 받지 않는다.
 - 일반 경로는 `limit`(1~200, 기본 100), `offset`(0~100000, 기본 0)만 허용한다. `status`, `portfolio`, `annual-pnl`, `live`, `ready`는 엔진에 페이지 파라미터를 보내지 않는다.
 - 각 조회는 독립적으로 `source`, `fetchedAt`, `data`, `error`를 갖는다. 설정 누락·조회 실패 시 `data=null`로 남긴다. 생존·준비 상태의 HTTP 503에 `{ok:false}`가 있으면 해당 점검의 실패를 표시한다.
+
+## 전략 버전
+
+- Strategy의 설명은 [전략 명세 1.4](../guides/STRATEGY.md)를 따른다. 현재 버전은 `/v1/status`의 `strategy_version`에서만 읽는다. 1.3이면 그대로 표시하고 `unavailable`은 미제공으로 처리한다.
+- 주문은 `/v1/orders`의 개별 `strategy_version`을 유지한다. `/v1/strategy-versions`의 각 스냅샷도 해당 버전에 속한다. 현재 설정은 엔진 버전과 일치하고 `deactivated_at`이 없는 항목에서 읽는다.
 
 ## 마지막 평가와 주문 가능 여부
 
@@ -27,7 +33,7 @@
 | `assessment.execution_wait_reason` | 마지막 평가의 주문 보류 사유. 허용된 엔진 코드만 한국어로 표시한다. 필드가 없는 구버전은 그대로 조회한다. |
 | `assessment.status`, `assessment.requirements` | `setup_required` 관찰에서 확인할 항목을 제공하면 알려진 코드만 표시한다. 주문 대기의 원인을 다른 상태에서 추정하지 않는다. |
 | `assessment.signals_persisted` | 보류 사유와 검증된 기준선이 있고 값이 `false`면 해당 평가의 참고 기준선임을 표시한다. `true`만으로 신호 수·주문 접수·체결 여부를 판정하지 않는다. |
-| `modules`, `assessment.modules` | 최상위는 현재 상태, `assessment`는 마지막 평가 시점이다. Status는 최상위에 있는 모듈만 표시한다. |
+| `modules`, `assessment.modules` | 최상위는 현재 상태, `assessment`는 마지막 평가 시점이다. Status는 현재 상태를 우선하고, 최상위에 `parking`이 없으면 `assessment.modules.parking`을 마지막 평가 기준으로 표시한다. |
 | `health`, `api_health_checked_at`, `api_health_checked`, `consecutive_api_failures` | 거래 DB·스키마·메리츠 연결 및 메리츠 실제 점검 시각·여부·연속 실패 횟수. 첫 점검 전·점검 생략과 실패를 구분한다. |
 | `last_check_at`, `last_evaluation_at` | 마지막 점검이 120초보다 오래되면 관측 오래됨으로 표시한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
 
@@ -60,9 +66,30 @@
 | TQQQ 사이클 기준 단가 | `portfolio.cycle.entry_price`. 외부 추가 매수가 편입되면 남은 보유 수량과 추가 체결로 갱신된 기준 단가를 그대로 읽는다. |
 | SPYM 입고 확인 | `portfolio.spym_transfer_confirmed_at`은 엔진이 마지막으로 입고를 확인해 장부에 반영한 시각이다. KST로 표시하고, 누락·null이면 시각을 생략한다. 입고 영수증과 내부 식별자는 공개 스키마에서 제외한다. |
 | SPYM 적립 예산 | `portfolio.spym_lots`의 배정 잔액 합계. 사용 가능일 `available_day` 전 금액도 포함하므로 현재 매수 가능액과 구분한다. |
-| 보유분 평가손익 | 상태의 `holdings_valuation`과 장부의 종목별 수량이 일치하면 메리츠 USD 평가손익을 합산한다. 보유분의 값이 없으면 평가 대기로 표시한다. |
-| 확인된 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`의 합계. 정상 조회한 빈 목록의 합계는 0 KRW다. `pending_count`와 외부 손익 반영 여부도 확인한다. `profit_cash`는 남은 익절 수익금이다. |
+| 보유분 평가손익 | `holdings_valuation`과 장부의 TQQQ·SPYM·SGOV 수량을 대조한 뒤 각 `unrealized_pnl_usd`를 한 번씩 합산한다. 수량이 0으로 확인되면 평가금액과 손익은 0이다. 수량이 다르거나 보유분의 손익이 없으면 합계는 평가 대기다. |
+| SPYM 출금 대기 자금 | `portfolio.withdrawal_cash`는 장부 잔액, `assessment.funding.withdrawal_cash`는 마지막 평가 시점의 금액이다. 예수금에 다시 더하지 않는다. 매도일 이후 미국 5거래일이 모두 지나면 엔진이 남은 금액을 `trading_cash`로 옮긴다. 웹은 전환 시각과 잔액을 추정하지 않는다. |
+| SGOV 보유 수량 | `portfolio.sgov`는 전체, `parked_sgov`는 그중 파킹 수량이다. 직접 보유 수량은 두 값의 차이다. 파킹 수량이 없거나 전체보다 크면 구분하지 않는다. `assessment.funding.parked_sgov`는 마지막 평가 기준 수량이다. |
+| SGOV 평가금액 | `holdings_valuation.SGOV.market_value_usd`가 전체 평가금액이다. 직접 보유분이 섞이면 전체 평가금액 × 파킹 수량 ÷ 전체 수량을 센트 단위로 반올림해 ‘약’으로 표시한다. 예수금이나 `equity`에 더하지 않는다. |
+| 이전 엔진의 확인된 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`의 합계. 정상 조회한 빈 목록의 합계는 0 KRW다. `pending_count`는 연도별 미확정 건수다. `profit_cash`는 남은 익절 수익금이다. |
 | 자금별 잔액 | 기준·추정 예수금, 주문 가능 한도, `funding_debit`은 별개로 표시한다. SPYM 평균 매입 단가는 상태 응답의 `spym_holding.quantity`가 장부 수량과 일치하면 `average_price_usd`와 `observed_at`을 표시한다. 종목별 평가손익, RP·출금 가능액은 추정하지 않는다. |
+
+## SGOV 파킹 상태
+
+`GET /v1/status` 최상위의 `sgov_parking_enabled`는 엔진이 시작할 때 읽은 설정이다. 기존 상태 조회와 함께 상단의 ‘SGOV 파킹’ 배지를 갱신한다.
+
+| 응답값 | 표시 |
+|---|---|
+| `true` | 활성 |
+| `false` | 비활성 |
+| `null`, 이전 엔진의 필드 누락, 잘못된 타입, 조회 실패 | 확인 불가 |
+
+계약은 `boolean | null`이다. 문자열과 숫자를 변환하지 않으며 타입 오류는 이 필드만 미제공으로 처리한다. 버전이나 보유 수량으로 설정을 추정하지 않는다. 실행 모드, 주문 가능 여부, USD 전용 조건과 모듈 상태는 배지에 반영하지 않는다.
+
+- `portfolio.sgov_cash_pending`은 체결 후 계좌 반영을 기다리는 방향이다. `BUY`는 수량·달러 잔고, `SELL`은 수량·달러 잔고·주문 가능 금액 확인을 기다린다. 부분 체결 후에도 값이 생길 수 있어 전량 체결로 간주하지 않는다.
+- `modules.parking`은 현재 모듈 상태, `assessment.modules.parking`은 마지막 평가의 상태다. `modules.parking.reason`은 모듈의 보류 사유다. 호가 조회 오류가 발생해도 `mode`와 `orders_enabled`는 엔진 값을 유지한다.
+- [보류 사유](../../src/lib/execution-wait.ts)는 `assessment.execution_wait_reason`을 우선한다. `sgov_liquidation_pending`은 TQQQ 매수 전 파킹 정리 대기, `sgov_balance_pending`은 잔고 확인 대기다. 후자만으로 매도 체결을 추정하지 않는다.
+- `sgov_orderbook`은 양쪽 호가 조회, `sgov_parking`은 파킹 주문 처리 단계다. Status는 한국어 설명과 진단 코드를 함께 표시한다.
+- 이전 엔진에서 SGOV 필드가 모두 생략되면 TQQQ·SPYM만 대조한다. 새 응답에서 SGOV 수량이나 평가값이 일부 누락되면 확인할 수 없는 값만 보류하고 추세 판단과 다른 모듈의 상태는 유지한다.
 
 ## 주문과 체결
 
@@ -70,6 +97,7 @@
 - **주문 식별자**. 상세 URL의 ID를 먼저 정확히 일치하는 주문과 비교하고, 없을 때만 URL 인코딩을 한 번 해석한다. 외부 주문 ID의 `:`와 `%3A`를 지원한다.
 - **체결**. `FILL`은 `trade_id`·`broker_execution_id`로 중복을 제거하고 개별 `fill_quantity`를 사용한다. 누적 체결량을 다시 합산하지 않는다. 거래 시각은 Asia/Seoul 또는 America/New_York로 표시한다. 기간 필터는 선택 시간대의 주문 생성일 기준이다.
 - **외부 거래**. `EXTERNAL_BUY`·`EXTERNAL_SELL`은 같은 계좌의 확인된 외부 체결이다. `fee_source=CONFIGURED_RATE`면 외부 체결 비용을 설정으로 계산했음을 표시한다. `BROKER`는 증권사 비용 출처이며 구버전의 출처 생략을 허용한다.
+- **SGOV 주문**. `SGOV_BUY`·`SGOV_SELL`은 파킹 매수·매도다. 같은 종목의 `EXTERNAL_BUY`·`EXTERNAL_SELL`은 외부 거래로 유지한다.
 - **미확정 상태**. `UNKNOWN`은 결과 미확정, `CANCEL_PENDING`은 취소 요청 중, `CANCELLED`는 취소 완료다.
 
 ## 조회 범위

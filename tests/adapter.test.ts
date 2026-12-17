@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { engineBaseUrl, overview, readResource } from "../src/lib/server/engine.ts";
-import { mockResource } from "./fixtures.ts";
+import { mockResource, sgovResource } from "./fixtures.ts";
 
 test("disabled and removed mock adapters never fetch or produce synthetic account data", async () => {
   process.env.DATA_ADAPTER = "disabled";
@@ -100,6 +100,26 @@ test("Status overview reads memory status and health without querying trading re
     assert.equal(result.live.data?.ok, true);
     assert.equal(result.ready.data?.ok, false);
     assert.equal(result.portfolio.data, null);
+  } finally { globalThis.fetch = original; }
+});
+
+test("SGOV overview only reads supported resources and earlier engines still return annual P&L", async () => {
+  const original = globalThis.fetch;
+  const calls: string[] = [];
+  let read = sgovResource;
+  globalThis.fetch = async input => {
+    const path = new URL(String(input)).pathname;
+    calls.push(path);
+    return Response.json(read(path.slice(4) as "status" | "portfolio" | "annual-pnl"));
+  };
+  try {
+    const current = await overview(["status", "portfolio", "annual"]);
+    assert.deepEqual(calls.sort(), ["/v1/portfolio", "/v1/status"]);
+    assert.equal(current.portfolio.data?.portfolio?.sgov, 5);
+    assert.equal(current.annual.data, null);
+    read = mockResource;
+    const previous = await overview(["status", "portfolio", "annual"]);
+    assert.equal(previous.annual.data?.items.length, 1);
   } finally { globalThis.fetch = original; }
 });
 

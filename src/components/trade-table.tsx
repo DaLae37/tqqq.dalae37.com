@@ -20,7 +20,7 @@ export function TradeTable({ items, base, compact = false, truncated = false }: 
     <div className="panel-heading"><div><p className="eyebrow">ORDER HISTORY</p><h2 id="trade-title">{compact ? "최근 거래 이력" : "주문 및 체결 이력"}</h2></div><span className="badge">{filtered.length}건</span>{compact && <Link className="text-link" href={`${base}/trades`}>전체 이력 ↗</Link>}</div>
     {truncated && <p className="notice">최근 주문 2,000건을 불러왔습니다. 검색 결과와 건수는 이 목록을 기준으로 합니다.</p>}
     {!compact && <div className="table-filters">
-      <label>종목<select value={filter.symbol} onChange={(event) => update("symbol", event.target.value)}><option value="">전체 종목</option><option>TQQQ</option><option>SPYM</option></select></label>
+      <label>종목<select value={filter.symbol} onChange={(event) => update("symbol", event.target.value)}><option value="">전체 종목</option><option>TQQQ</option><option>SPYM</option><option>SGOV</option></select></label>
       <label>매매<select value={filter.side} onChange={(event) => update("side", event.target.value)}><option value="">전체</option><option value="BUY">매수</option><option value="SELL">매도</option></select></label>
       <label>상태<select value={filter.status} onChange={(event) => update("status", event.target.value)}><option value="">전체 상태</option>{Array.from(new Set(items.map((item) => item.status))).sort().map((status) => <option key={status} value={status}>{label(status)}</option>)}</select></label>
       <label>시작일<input type="date" value={filter.from} onChange={(event) => update("from", event.target.value)} /></label><label>종료일<input type="date" value={filter.to} min={filter.from} onChange={(event) => update("to", event.target.value)} /></label>

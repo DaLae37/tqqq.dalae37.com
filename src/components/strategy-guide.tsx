@@ -1,13 +1,13 @@
 import type { Overview } from "@/lib/contracts";
 import { money, time } from "@/lib/format";
-import { strategyReference, trendSignalLabel } from "@/lib/strategy-reference";
+import { strategyReference, strategyVersionLabel, trendSignalLabel } from "@/lib/strategy-reference";
 
 export function StrategyGuide({ data }: { data: Overview }) {
   const status = data.status.data;
   const reference = strategyReference(data);
   return <div className="page-sections strategy-guide">
-    <section className="panel"><div className="panel-heading"><h2>QQQ SMA200으로 판단하고 TQQQ를 매매</h2><span className="badge">전략 명세 1.3</span></div>
-      <dl className="strategy-symbols"><div><dt>전략 판단</dt><dd>QQQ</dd></div><div><dt>추세 매매</dt><dd>TQQQ</dd></div><div><dt>장기 적립</dt><dd>SPYM</dd></div></dl>
+    <section className="panel"><div className="panel-heading"><h2>QQQ SMA200으로 판단하고 TQQQ를 매매</h2><span className="badge">전략 명세 1.4</span></div>
+      <dl className="strategy-symbols"><div><dt>추세 판단</dt><dd>QQQ</dd></div><div><dt>추세 매매</dt><dd>TQQQ</dd></div><div><dt>장기 적립</dt><dd>SPYM</dd></div><div><dt>달러 파킹</dt><dd>SGOV</dd></div></dl>
       <div className="strategy-copy">
         <p><strong>SMA200</strong>은 QQQ의 미국 정규장 종가를 최근 200거래일에 걸쳐 평균한 값입니다.</p>
         <p>해당 거래일의 종가가 확정되면 그 가격까지 포함해 매수선과 매도선을 계산합니다.</p>
@@ -32,16 +32,12 @@ export function StrategyGuide({ data }: { data: Overview }) {
     <section className="panel"><div className="panel-heading"><h2>동적 완충 폭</h2></div>
       <p>다음 체결이 발생할 때마다 <span className="strategy-nowrap">매수·매도</span> 완충 폭을 각각 <strong>1%포인트 확대</strong>합니다.</p>
       <ul className="strategy-points">
-        <li>TQQQ 최초 매수의 첫 실제 체결</li>
-        <li>SMA 전량 매도로 잔량이 0이 된 체결</li>
+        <li>TQQQ 신규 매수 주문이 처음 체결될 때</li>
+        <li>SMA 매도 신호에 따라 남은 TQQQ가 모두 매도됐을 때</li>
       </ul>
-      <ul className="strategy-notes"><li>같은 최초 주문의 후속 부분 체결, 분할 익절과 SPYM 거래는 확대 횟수에 포함하지 않습니다.</li></ul>
-      <div className="strategy-copy">
-        <p>확대분은 <strong>마지막 해당 체결부터 <span className="strategy-nowrap">30일(30 × 24시간)</span></strong> 동안 유지합니다.</p>
-        <p>그사이 같은 조건의 체결이 생기면 양쪽 완충 폭을 1%포인트씩 더 넓히고, 그때부터 30일을 다시 셉니다.</p>
-        <p>두 조건에 해당하는 체결 없이 30일이 지나면 <span className="strategy-nowrap">기본 ±1%</span>로 돌아갑니다.</p>
-      </div>
-      <div className="table-scroll"><table><thead><tr><th>설명용 예시</th><th>매수 기준</th><th>매도 기준</th></tr></thead><tbody><tr><td>기본</td><td>SMA의 101%</td><td>SMA의 99%</td></tr><tr><td>확대 1회</td><td>102%</td><td>98%</td></tr><tr><td>확대 2회</td><td>103%</td><td>97%</td></tr></tbody></table></div>
+      <ul className="strategy-notes"><li>같은 주문의 후속 체결과 분할 익절은 완충 폭에 영향을 주지 않습니다. SPYM·SGOV 거래는 TQQQ의 완충 폭과 익절 단계를 바꾸지 않습니다.</li></ul>
+      <p>확대분은 누적됩니다. 마지막으로 완충 폭을 넓힌 체결부터 <strong className="strategy-nowrap">30일(30 × 24시간)이</strong> 지나면 양쪽 모두 <span className="strategy-nowrap">기본 1%로</span> 돌아갑니다.</p>
+      <div className="table-scroll"><table><thead><tr><th>예시</th><th>매수 기준</th><th>매도 기준</th></tr></thead><tbody><tr><td>기본</td><td>SMA의 101%</td><td>SMA의 99%</td></tr><tr><td>확대 1회</td><td>102%</td><td>98%</td></tr><tr><td>확대 2회</td><td>103%</td><td>97%</td></tr></tbody></table></div>
       <p className="footnote">지금 적용 중인 완충 폭과 만료 시각은 아래 전략 상태에서 확인할 수 있습니다.</p>
     </section>
     <section className="panel"><div className="panel-heading"><h2>정규장 분할 익절</h2></div>
@@ -50,7 +46,7 @@ export function StrategyGuide({ data }: { data: Overview }) {
         <p>첫 매수 주문의 실제 체결 수량과 가격으로 가중평균 단가를 구합니다. 첫 매수 처리가 끝나야 익절을 시작합니다.</p>
         <p>같은 계좌에서 직접 TQQQ를 추가 매수하면 엔진은 체결을 확인한 뒤, 남은 보유분과 새로 산 주식의 단가를 수량에 따라 가중평균합니다. 기존 익절 단계의 기록은 유지합니다.</p>
       </div>
-      <div className="table-scroll"><table><thead><tr><th>수익률 이상</th><th>실제 잔여 수량의 매도 비율</th></tr></thead><tbody>{[["+10%", "10%"], ["+25%", "10%"], ["+50%", "10%"], ["+100%", "50%"], ["+200%", "50%"], ["이후 +100%마다", "50%"]].map(([gain, fraction]) => <tr key={gain}><td>{gain}</td><td>{fraction}</td></tr>)}</tbody></table></div>
+      <div className="table-scroll"><table><thead><tr><th>수익률 기준</th><th>잔여 수량 중 매도 비율</th></tr></thead><tbody>{[["+10%", "10%"], ["+25%", "10%"], ["+50%", "10%"], ["+100%", "50%"], ["+200%", "50%"], ["이후 +100%마다", "50%"]].map(([gain, fraction]) => <tr key={gain}><td>{gain}</td><td>{fraction}</td></tr>)}</tbody></table></div>
       <ul className="strategy-points">
         <li>정규장에서만 <span className="strategy-nowrap">판단·실행</span>하며 종가를 기다리지 않습니다.</li>
         <li>수익률이 여러 단계를 한꺼번에 넘으면 낮은 단계부터 처리합니다.</li>
@@ -58,7 +54,7 @@ export function StrategyGuide({ data }: { data: Overview }) {
         <li>일부만 체결되면 남은 수량을 추적합니다. 처음 정한 목표 수량이 모두 체결돼야 그 단계가 끝납니다.</li>
       </ul>
     </section>
-    <section className="panel"><div className="panel-heading"><h2>SPYM 장기 적립</h2></div>
+    <section className="panel"><div className="panel-heading"><h2>SPYM 적립과 출금</h2></div>
       <div className="strategy-copy">
         <p>TQQQ를 익절하면 체결 수량에 사이클 기준 단가를 곱해 회수한 원금을 구합니다.</p>
         <p>비용을 뺀 매도 대금에서 이 원금만큼을 SPYM 예산으로 옮깁니다. 매도 대금이 원금보다 적으면 그 대금까지만 옮기고, 원금을 넘는 금액은 현금 수익으로 남깁니다.</p>
@@ -68,13 +64,41 @@ export function StrategyGuide({ data }: { data: Overview }) {
         <li>익절 수익은 같은 TQQQ 사이클에 재투자하지 않습니다.</li>
         <li>SMA 전량 매도 대금은 SPYM으로 전환하지 않습니다.</li>
       </ul>
+      <p>SPYM은 장기 보유를 위해 적립하며 엔진이 자동으로 매도하지 않습니다.</p>
+      <h3 className="small-title">SPYM을 직접 매도한 경우</h3>
+      <ul className="strategy-points">
+        <li>매도 대금에서 비용을 뺀 금액을 <strong>출금 대기 자금</strong>으로 따로 둡니다.</li>
+        <li>SPYM을 직접 다시 매수하거나 달러를 출금·환전하면 이 자금부터 사용합니다.</li>
+        <li>매도일 다음 미국 거래일부터 <strong>5거래일</strong>이 모두 지나면 잔고를 확인한 뒤 남은 금액을 TQQQ 매수 예산으로 돌려놓습니다.</li>
+      </ul>
+    </section>
+    <section className="panel"><div className="panel-heading"><h2>SGOV 달러 파킹</h2></div>
       <div className="strategy-copy">
-        <p><strong>SPYM은 기본적으로 장기 보유합니다.</strong></p>
-        <p>연말에는 <span className="strategy-nowrap">손익·비용·환율</span>과 증권사의 과세연도 기준을 확인합니다. 세금 절감 효과까지 확인된 경우에만 SPYM을 팔고 다시 매수합니다.</p>
+        <p>전략 1.4에서는 달러 파킹을 선택할 수 있습니다. 파킹을 켜면 TQQQ 매수 대기 자금만 미국 단기 국채 ETF인 <strong>SGOV</strong>에 보관합니다.</p>
+        <p>TQQQ를 보유하지 않고 매수 신호도 없을 때 미국 정규장에 SGOV를 매수합니다.</p>
       </div>
+      <ul className="strategy-points">
+        <li>SPYM 적립 예산, 출금 대기 자금과 따로 보관한 익절 수익금은 제외합니다.</li>
+        <li>수수료를 고려해 1주 단위로 매수합니다. 1주를 더 살 수 없는 잔액은 달러 예수금으로 남깁니다.</li>
+        <li>매수·매도 호가 차이가 두 호가의 중간값 대비 <strong>0.05% 이내</strong>일 때만 지정가로 주문합니다.</li>
+      </ul>
+      <h3 className="small-title">TQQQ 매수 신호가 나왔을 때</h3>
+      <ol className="strategy-points">
+        <li>엔진이 낸 미체결 SGOV 매수 주문의 취소를 요청합니다.</li>
+        <li>취소가 확정되면 그사이 추가로 체결된 수량을 확인합니다.</li>
+        <li>신호가 유효하면 <strong>엔진이 파킹한 SGOV만 전량 매도</strong>합니다. 직접 매수한 수량은 남겨 둡니다.</li>
+        <li>매도 대금이 USD 잔고와 주문 가능 금액에 반영됐는지 확인합니다.</li>
+        <li>TQQQ 매수 신호가 여전히 유효한지 다시 확인합니다.</li>
+        <li>신호가 유효하면 TQQQ를 매수합니다.</li>
+      </ol>
+      <ul className="strategy-notes">
+        <li>SGOV 매도 체결이나 잔고 반영이 늦어지면 TQQQ 매수도 늦어질 수 있습니다.</li>
+        <li>파킹을 끄면 기존 파킹 수량을 자동으로 매도하지 않습니다. 이 수량이 남아 있으면 TQQQ 매수를 보류합니다.</li>
+        <li>SGOV는 가격 변동과 매매 비용으로 손실이 발생할 수 있습니다.</li>
+      </ul>
     </section>
     <section className="panel"><div className="panel-heading"><h2>마지막 평가에 사용한 값</h2></div>
-      <dl className="health-list">{[["현재 전략 버전", status?.strategy_version ?? "미제공"], ["마지막 전략 평가", time(status?.last_evaluation_at)], ["현재 신호", trendSignalLabel(status?.assessment)], ["판단 근거 시각", time(reference.at)], ["QQQ 확정 종가 / 거래일", reference.day ? `${money(reference.close)} / ${reference.day} (미국)` : "미제공"], ["SMA200 판단값", money(reference.sma)], ["판단 당시 매수 기준선", money(reference.buy)], ["판단 당시 매도 기준선", money(reference.sell)]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl className="health-list">{[["현재 전략 버전", strategyVersionLabel(data.status)], ["마지막 전략 평가", time(status?.last_evaluation_at)], ["현재 신호", trendSignalLabel(status?.assessment)], ["판단 근거 시각", time(reference.at)], ["QQQ 확정 종가 / 거래일", reference.day ? `${money(reference.close)} / ${reference.day} (미국)` : "미제공"], ["SMA200 판단값", money(reference.sma)], ["판단 당시 매수 기준선", money(reference.buy)], ["판단 당시 매도 기준선", money(reference.sell)]].map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       <div className="strategy-copy">
         <p className="footnote">{reference.source === "signal" ? "신호 당시의 판단 근거입니다." : <>엔진이 같은 평가에서 제공한 <span className="strategy-nowrap">확정 종가·SMA·완충 폭·기준선</span>을 사용합니다.</>}</p>
         <p className="footnote">매수선과 매도선은 QQQ 종가와 비교하는 값입니다. 새 주문이 없어도 마지막 평가에서 확인된 값은 표시됩니다.</p>

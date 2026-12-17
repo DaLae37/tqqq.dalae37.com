@@ -61,6 +61,13 @@ test("portfolio publishes the optional SPYM confirmation time and omits transfer
     assert.doesNotMatch(JSON.stringify(portfolio), /applied_spym_transfers|test-receipt|private/);
   }
 });
+test("orders preserve SPYM trades without publishing unsupported reasons", () => {
+  const orders = resourceSchemas.orders.parse(mockResource("orders"));
+  const order = orders.items.find((item) => item.symbol === "SPYM" && item.reason === "SPYM_BUY")!;
+  assert.ok(order);
+  const parsed = resourceSchemas.orders.parse({ ...orders, items: [{ ...order, reason: "LEGACY_REASON" }] });
+  assert.deepEqual(parsed.items, [{ ...order, reason: undefined }]);
+});
 test("fills deduplicate by order and execution, never cumulative quantity", () => {
   const events = resourceSchemas["order-events"].parse(mockResource("order-events")).items;
   const fill = events.find((item) => item.event_type === "FILL")!;
