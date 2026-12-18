@@ -65,7 +65,7 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(page.getByRole("row").filter({ has: page.getByRole("cell", { name: "2026", exact: true }) })).toContainText("+324,500.125 KRW");
   await page.goto("/strategy");
   await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
-  await expect(page.locator(".strip-version b")).toHaveText("v1.3");
+  await expect(page.locator(".engine-strip")).toHaveCount(0);
   await expect(page.locator(".strategy-panel .badge")).toHaveText("v1.3");
   await expect(page.locator(".profit-steps > div").filter({ hasText: "+25%" })).toContainText("부분 체결");
   await expect(page.getByText("현재 전략 버전").locator("..").locator("dd")).toHaveText("1.3");
@@ -78,6 +78,27 @@ test("public summary and portfolio retain actual upstream values without demo la
   await page.screenshot({ path: "test-results/strategy-engine-mobile-dark.png", fullPage: true });
 });
 
+test("Dashboard and Status share the same status fields and space below the strip", async ({ page }) => {
+  await page.route("https://s3.tradingview.com/**", route => route.abort());
+  for (const path of ["/", "/status"]) {
+    await page.goto(path);
+    const strip = page.locator(".engine-strip");
+    await expect(strip).not.toContainText("SGOV");
+    await expect(strip.locator(".status-badge")).toHaveText(["PAUSE", "비활성"]);
+    await expect(strip.locator(".strip-version b")).toHaveText("v1.3");
+    await expect(strip.locator(".strip-time")).toContainText("엔진 상태 조회");
+    await expect(strip.getByRole("link")).toHaveAttribute("href", path === "/" ? "/status" : "/engine");
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 980 });
+      const gap = await strip.evaluate(element => {
+        const content = document.querySelector(".summary-grid, .health-panel")!;
+        return content.getBoundingClientRect().top - element.getBoundingClientRect().bottom;
+      });
+      expect(gap).toBe(20);
+    }
+  }
+});
+
 test("Status distinguishes read API readiness from trading module readiness", async ({ page }) => {
   await page.route("https://s3.tradingview.com/**", (route) => route.abort());
   await page.goto("/");
@@ -86,8 +107,10 @@ test("Status distinguishes read API readiness from trading module readiness", as
   await expect(reference).toContainText("이 평가의 기준선은 참고용입니다.");
   await page.getByRole("link", { name: "엔진 상태 상세 ↗" }).click();
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("PAUSE");
-  await expect(page.locator(".strip-parking .status-badge")).toHaveText("확인 불가");
-  await expect(page.locator(".strip-parking .status-badge")).toHaveAttribute("data-tone", "neutral");
+  await expect(page.locator(".engine-strip")).not.toContainText("SGOV");
+  const parking = page.getByText("SGOV 파킹 설정", { exact: true }).locator("..").locator(".status-badge");
+  await expect(parking).toHaveText("확인 불가");
+  await expect(parking).toHaveAttribute("data-tone", "neutral");
   await expect(page.locator(".engine-strip > .status-badge")).toHaveAttribute("data-tone", "paused");
   await expect(page.getByRole("heading", { name: "모듈별 현재 상태" })).toBeVisible();
   const observation = page.locator(".health-list > div").filter({ has: page.getByText("마지막 관찰에서 확인할 항목", { exact: true }) });

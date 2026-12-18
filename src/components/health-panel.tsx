@@ -36,6 +36,7 @@ export function HealthPanel({ data }: { data: Overview }) {
     ["실행 모드", <StatusBadge tone={modeTone(status?.mode)}>{status?.mode ?? "확인 불가"}</StatusBadge>, modeHelp[status?.mode ?? ""] ?? "실행 모드 확인 불가"],
     ["실거래 설정", <EnabledBadge value={status?.live_trading_enabled} />, "신규 주문 가능 여부는 아래 항목에서 확인"],
     ["신규 주문 가능 여부", <EnabledBadge value={status?.orders_enabled} />, diagnosticLabel(status?.reason) ?? "확인 불가"],
+    ["SGOV 파킹 설정", <EnabledBadge value={status?.sgov_parking_enabled} />, "실행 상태는 아래 ‘모듈별 현재 상태’에서 확인"],
     ["마지막 엔진 점검", time(status?.last_check_at), "한국 시간 (KST)"],
     ["마지막 전략 평가", time(status?.last_evaluation_at), "한국 시간 (KST)"],
     ["마지막 오류", error(status?.last_error), diagnostic(status?.last_error_details)],

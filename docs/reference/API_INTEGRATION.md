@@ -6,14 +6,15 @@
 
 | 화면 | 엔진 GET | 사용처 |
 |---|---|---|
-| Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions`, `/v1/orders` | 모드, 평가 기준선·주문 보류 여부, 자산·손익 요약, 최근 주문 |
+| Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/orders?limit=5&offset=0` | 모드, 평가 기준선·주문 보류 여부, 자산·손익 요약, 최근 주문 5건 |
 | Strategy | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions` | 마지막 판단 근거, 완충 폭, 사이클과 익절 단계 |
 | Engine | 없음 | 기술 스택과 주문 흐름도. 엔진 연결 없이 표시 |
-| Market | `/v1/status` | 상단 엔진 상태. 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
-| Trades | `/v1/status`, `/v1/orders`. 상세는 `/v1/signals`, `/v1/order-events` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
+| Market | 없음 | 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
+| Trades | `/v1/orders`. 상세에서 주문을 찾으면 `/v1/order-events`, 연결 신호를 찾을 키가 있으면 `/v1/signals` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
 | Portfolio | `/v1/status`, `/v1/portfolio` | 자산·손익 요약, 보유 수량·평가손익, SPYM 적립·출금 대기 자금, SGOV 파킹 |
 | Status | `/v1/status`, `/health/live`, `/health/ready` | 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
 
+- Dashboard는 `assessment.trend_reference`가 없고 QQQ 추세 신호가 있는 이전 응답에서만 `/v1/strategy-versions`를 추가로 조회해 SMA 기간을 확인한다.
 - Dashboard는 `/v1/annual-pnl`을 호출하지 않는다. Portfolio에서 이전 엔진의 연도별 원화 손익을 조회할 때만 사용한다. 장부 미초기화, SGOV 지원 또는 `realized_pnl` 필드가 확인되면 생략한다.
 - 공개 BFF는 `/api/dashboard/<resource>`를 사용한다. 화면에서 직접 사용하지 않는 `fills`, `open-orders`, `errors`도 페이지 조회를 지원한다. `live`와 `ready`는 엔진의 `/health/*`에 연결한다.
 - `/api/dashboard/overview`는 전체 요약, `/api/dashboard/trades`는 주문·이벤트 묶음을 반환한다. 두 집계 경로는 쿼리 파라미터를 받지 않는다.
@@ -91,7 +92,7 @@
 
 ## SGOV 파킹 상태
 
-`GET /v1/status` 최상위의 `sgov_parking_enabled`는 엔진이 시작할 때 읽은 설정이다. 상태를 조회하는 상세 화면에서 ‘SGOV 파킹 설정’ 배지를 갱신한다. Dashboard에는 배지와 파킹 금액을 표시하지 않는다. SGOV 주문 보류 사유는 Status로 연결한다.
+`GET /v1/status` 최상위의 `sgov_parking_enabled`는 엔진이 시작할 때 읽은 설정이다. ‘SGOV 파킹 설정’ 배지는 Status 본문의 ‘신규 주문 가능 여부’ 아래에 표시한다. Dashboard와 Status의 공통 상태 표시줄에는 파킹 설정을 표시하지 않는다. SGOV 주문 보류 사유는 Status로 연결한다.
 
 | 응답값 | 표시 |
 |---|---|
@@ -118,6 +119,6 @@
 
 ## 조회 범위
 
-주문·신호·이벤트·전략 버전은 엔진 정렬 순서로 200건씩 최대 2,000건 읽는다. 주문 목록의 필터·정렬·페이지 이동과 거래 상세도 이 범위 안에서 동작한다. 각 이력의 조회 범위가 독립적이므로 주문이 있어도 해당 신호나 오래된 체결 이벤트가 빠질 수 있다. 오프셋 조회 중 발생한 변경을 한 시점으로 고정하는 커서, 전체 건수, 서버 필터와 주문 ID별 전용 조회는 현재 계약에 없다.
+Dashboard의 최근 주문 5건을 제외한 주문·신호·이벤트·전략 버전 조회는 엔진 정렬 순서로 200건씩 최대 2,000건 읽는다. 주문 목록의 필터·정렬·페이지 이동과 거래 상세도 이 범위 안에서 동작한다. 각 이력의 조회 범위가 독립적이므로 주문이 있어도 해당 신호나 오래된 체결 이벤트가 빠질 수 있다. 오프셋 조회 중 발생한 변경을 한 시점으로 고정하는 커서, 전체 건수, 서버 필터와 주문 ID별 전용 조회는 현재 계약에 없다.
 
 서버 인증, 전송 제한과 요청 횟수는 [보안 경계](SECURITY.md), 실제 접속 설정은 [배포 절차](../guides/DEPLOYMENT.md)에 있다.

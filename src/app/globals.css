@@ -104,7 +104,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 .status-badge[data-tone=paused] { color: var(--status-paused); background: var(--status-paused-bg); }
 .status-badge[data-tone=error] { color: var(--status-error); background: var(--status-error-bg); }
 .status-badge[data-tone=test] { color: var(--accent); background: var(--accent-soft); }
-.strip-orders, .strip-parking { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-weight: 600; }
+.strip-orders { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-weight: 600; }
 .strip-strategy { display: inline-flex; align-items: center; flex-wrap: wrap; gap: inherit; }
 .strip-label { color: var(--muted); font-size: .6875rem; font-weight: 400; }
 .strip-version b { font-size: .8125rem; }
@@ -121,7 +121,8 @@ input[type=checkbox] { accent-color: var(--accent); }
 .data-source { margin: .5rem 0 .75rem; color: var(--muted); font-size: .625rem; overflow-wrap: anywhere; }
 .data-error { color: var(--danger); }
 .source-row { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
-.summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; margin-top: 1.25rem; }
+.summary-grid, .health-panel { margin-top: 1.25rem; }
+.summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .875rem; }
 .summary-card { display: flex; flex-direction: column; min-width: 0; padding: 1.125rem 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: .625rem; }
 .card-label { color: var(--muted); font-size: .6875rem; }
 .summary-card > strong { display: block; margin: .55rem 0 .5rem; font-size: clamp(1rem, 1.15vw, 1.5rem); line-height: 1.55; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.035em; overflow-wrap: anywhere; }

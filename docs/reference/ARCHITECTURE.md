@@ -22,7 +22,7 @@ flowchart LR
 
 ## 화면과 표시 규칙
 
-App Router, strict TypeScript와 `@/*` 경로를 사용한다. `/dashboard/*`는 기존 경로 호환용으로 같은 화면 컴포넌트를 재사용한다. 수동 갱신과 선택형 60초 자동 갱신은 엔진 데이터에 적용한다. 자동 갱신은 보이는 탭에서만 실행한다.
+App Router, strict TypeScript와 `@/*` 경로를 사용한다. `/dashboard/*`는 기존 경로 호환용으로 같은 화면 컴포넌트를 재사용한다. 엔진 상태 표시줄은 Dashboard와 Status에만 표시한다. 엔진을 조회하지 않는 Engine과 Market에는 수동 갱신과 60초 자동 갱신을 제공하지 않는다. 자동 갱신은 보이는 탭에서만 실행한다.
 
 | 화면 요소 | 표시 규칙 |
 |---|---|

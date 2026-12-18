@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { appendFile, cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawn, execFileSync } from "node:child_process";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
@@ -11,7 +11,7 @@ const env = { ...process.env, DATA_ADAPTER: "disabled" };
 let upstream, directory;
 if (process.argv.includes("--engine")) {
   // Test-only HTTPS upstream and Secrets Manager endpoint. No real account or AWS calls.
-  const { mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile } = await import("../tests/fixtures.ts");
+  const { mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile, sgovRequestsFile } = await import("../tests/fixtures.ts");
   const sgov = process.argv.includes("--sgov");
   directory = await mkdtemp(join(tmpdir(), "dashboard-e2e-"));
   const key = join(directory, "key.pem"), cert = join(directory, "cert.pem"), config = join(directory, "openssl.cnf");
@@ -30,6 +30,7 @@ if (process.argv.includes("--engine")) {
       response.end(JSON.stringify({ ARN: secretId, SecretString: JSON.stringify({ token }) })); return;
     }
     const url = new URL(request.url, "https://localhost");
+    if (sgov && existsSync(sgovRequestsFile)) await appendFile(sgovRequestsFile, url.pathname + url.search + "\n");
     const resource = /^(?:\/v1|\/health)\/([a-z-]+)$/.exec(url.pathname)?.[1];
     if (request.method !== "GET" || (!["live", "ready"].includes(resource) && request.headers.authorization !== `Bearer ${token}`) || !resources.has(resource)) { response.writeHead(403).end("{}"); return; }
     const payload = (sgov ? sgovResource : mockResource)(resource, Number(url.searchParams.get("limit") ?? 100), Number(url.searchParams.get("offset") ?? 0));

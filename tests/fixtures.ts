@@ -4,6 +4,7 @@ import type { Resource } from "../src/lib/contracts.ts";
 export const mockAt = "2026-11-12T20:45:00Z";
 export const sgovStatusFile = "test-results/sgov-status.json";
 export const sgovPortfolioFile = "test-results/sgov-portfolio.json";
+export const sgovRequestsFile = "test-results/sgov-requests.log";
 const legacyConfig = {
   version: "1.3", sma_period: 200, buy_buffer: "0.01", sell_buffer: "0.01",
   take_profit_enabled: true, steps: [

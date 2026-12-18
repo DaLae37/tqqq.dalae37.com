@@ -34,6 +34,7 @@ test("engine guide works without a connection and leads to the status page", asy
   for (const path of ["/status", "/health", "/dashboard/health", "/dashboard/status"]) {
     await page.goto(path);
     await expect(page.getByRole("heading", { name: "엔진 상태", exact: true })).toBeVisible();
+    await expect(page.locator(".engine-strip")).toHaveCount(1);
     await expect(page.getByRole("navigation").getByRole("link", { name: "Status" })).toHaveAttribute("aria-current", "page");
     await expect(page.locator(".health-panel")).toContainText("읽기 API 준비");
   }
@@ -42,7 +43,8 @@ test("engine guide works without a connection and leads to the status page", asy
 test("Dashboard shows only QQQ daily candles and a single 200-period SMA study", async ({ page }) => {
   for (const path of ["/", "/dashboard"]) {
     await page.goto(path);
-    await expect(page.locator(".strip-parking")).toHaveCount(0);
+    await expect(page.locator(".engine-strip")).toHaveCount(1);
+    await expect(page.locator(".engine-strip")).not.toContainText("SGOV");
     await expect(page.getByRole("heading", { name: "QQQ 일봉과 SMA200" })).toBeVisible();
     const script = page.locator(`.chart-panel script[src="${widgetScript}"]`);
     await expect(script).toHaveCount(1);
@@ -54,6 +56,7 @@ test("Dashboard shows only QQQ daily candles and a single 200-period SMA study",
 
 test("Market stacks all four official charts in order and follows the site theme without engine data", async ({ page }) => {
   await page.goto("/market");
+  await expect(page.locator(".engine-strip, .data-error, .refresh-controls")).toHaveCount(0);
   const symbols = ["NASDAQ:QQQ", "NASDAQ:TQQQ", "AMEX:SPYM", "NYSE:SGOV"];
   await expect(page.locator(".chart-stack h3")).toHaveText(["QQQ", "TQQQ", "SPYM", "SGOV"]);
   for (const theme of ["light", "dark"] as const) {
@@ -154,6 +157,8 @@ for (const width of [1440, 768, 390, 320]) {
         Dashboard: "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ 자동매매 대시보드입니다.",
       };
       await expect(page.locator(".page-heading > div > p:last-child")).toHaveText(descriptions[name]);
+      await expect(page.locator(".engine-strip")).toHaveCount(name === "Dashboard" || name === "Status" ? 1 : 0);
+      await expect(page.locator(".refresh-controls")).toHaveCount(name === "Engine" || name === "Market" ? 0 : 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (name === "Engine") {
         const stages = page.locator(".engine-flow li");
@@ -166,7 +171,7 @@ for (const width of [1440, 768, 390, 320]) {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Strategy");
         await expect(page.getByRole("heading", { name: "QQQ SMA200으로 판단하고 TQQQ를 매매" })).toBeVisible();
         await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
-        await expect(page.locator(".strip-version b")).toHaveText("미연결");
+        await expect(page.locator(".strategy-panel .badge")).toHaveText("미연결");
         const parking = page.locator(".strategy-guide .panel").filter({ has: page.getByRole("heading", { name: "SGOV 달러 파킹" }) });
         await expect(parking.locator("ol li")).toHaveCount(6);
         await expect(parking.locator("ol li").nth(1)).toContainText("추가로 체결된 수량");

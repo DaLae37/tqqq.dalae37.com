@@ -1,12 +1,48 @@
-import { rm, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { sgovPortfolioFile, sgovResource, sgovStatusFile } from "../fixtures";
+import { sgovPortfolioFile, sgovRequestsFile, sgovResource, sgovStatusFile } from "../fixtures";
 
-test("the parking badge follows the loaded setting on manual and automatic refresh", async ({ page }) => {
+test("each page requests only the engine resources used by its content", async ({ request }) => {
+  async function check(path: string, expected: string[]) {
+    await writeFile(sgovRequestsFile, "");
+    const response = await request.get(path);
+    expect(response.status()).toBe(200);
+    const html = await response.text();
+    const calls = (await readFile(sgovRequestsFile, "utf8")).split("\n").filter(Boolean);
+    expect(calls.sort(), path).toEqual(expected.sort());
+    return html;
+  }
+  const orders = "/v1/orders?limit=200&offset=0";
+  const versions = "/v1/strategy-versions?limit=200&offset=0";
+  const dashboard = ["/v1/status", "/v1/portfolio", "/v1/orders?limit=5&offset=0"];
+  try {
+    await check("/market", []);
+    await check("/dashboard/market", []);
+    await check("/engine", []);
+    await check("/trades", [orders]);
+    await check("/dashboard/orders", [orders]);
+    await check("/trades/missing", [orders]);
+    await check("/trades/demo-order-2", [orders, "/v1/order-events?limit=200&offset=0", "/v1/signals?limit=200&offset=0"]);
+    await check("/portfolio", ["/v1/status", "/v1/portfolio"]);
+    await check("/strategy", ["/v1/status", "/v1/portfolio", versions]);
+    await check("/status", ["/v1/status", "/health/live", "/health/ready"]);
+    await check("/", dashboard);
+    await writeFile(sgovStatusFile, JSON.stringify({ assessment: { trend: { symbol: "TQQQ", side: "BUY",
+      reason: "SMA_BUY", signal_symbol: "QQQ", signal_price: "530.12", sma_value: "510", source_day: "2026-11-12",
+      strategy_version: "1.4", effective_buy_buffer: "0.01", effective_sell_buffer: "0.01" } } }));
+    expect(await check("/dashboard", [...dashboard, versions])).toContain("신호 발생 당시 기준선");
+  } finally {
+    await rm(sgovRequestsFile, { force: true });
+    await rm(sgovStatusFile, { force: true });
+  }
+});
+
+test("the parking badge in the health panel follows the loaded setting on manual and automatic refresh", async ({ page }) => {
   await page.route("https://s3.tradingview.com/**", route => route.abort());
   await page.clock.install();
   const strip = page.locator(".engine-strip");
-  const badge = strip.locator(".strip-parking .status-badge");
+  const setting = page.locator(".health-panel .health-list > div").filter({ has: page.getByText("SGOV 파킹 설정", { exact: true }) });
+  const badge = setting.locator(".status-badge");
   const refresh = page.getByRole("button", { name: /새로고침/ });
   const changeStatus = (fields: object) => writeFile(sgovStatusFile, JSON.stringify(fields));
   try {
@@ -14,18 +50,18 @@ test("the parking badge follows the loaded setting on manual and automatic refre
       await page.setViewportSize({ width, height: 980 });
       await page.emulateMedia({ colorScheme: width === 390 ? "dark" : "light" });
       await changeStatus({ sgov_parking_enabled: true, mode: "pause", orders_enabled: false });
-      await page.goto("/portfolio");
+      await page.goto("/status");
       await expect(strip.locator(".strip-orders .status-badge")).toHaveText("비활성");
       await expect(badge).toHaveText("활성");
       await expect(badge).toHaveAttribute("data-tone", "active");
-      await strip.screenshot({ path: `test-results/sgov-parking-${width}-active.png` });
+      await setting.screenshot({ path: `test-results/sgov-parking-${width}-active.png` });
 
       await changeStatus({ sgov_parking_enabled: false, modules: { parking: { status: "ready", blocked_by: [] } } });
       await refresh.click();
       await expect(badge).toHaveText("비활성");
       await expect(badge).toHaveAttribute("data-tone", "paused");
-      await expect(page.getByRole("region", { name: "보유 종목 표" })).toContainText("파킹 3주");
-      await strip.screenshot({ path: `test-results/sgov-parking-${width}-inactive.png` });
+      await expect(page.getByRole("cell", { name: "SGOV 파킹", exact: true })).toBeVisible();
+      await setting.screenshot({ path: `test-results/sgov-parking-${width}-inactive.png` });
 
       await changeStatus({ sgov_parking_enabled: null });
       await refresh.click();
@@ -33,7 +69,7 @@ test("the parking badge follows the loaded setting on manual and automatic refre
       await expect(badge).toHaveAttribute("data-tone", "neutral");
       await expect(page.locator(".data-error")).toHaveCount(0);
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-      await strip.screenshot({ path: `test-results/sgov-parking-${width}-unknown.png` });
+      await setting.screenshot({ path: `test-results/sgov-parking-${width}-unknown.png` });
     }
     await page.getByRole("checkbox", { name: "60초 자동 갱신" }).check();
     await changeStatus({ sgov_parking_enabled: true, mode: "stop", orders_enabled: false });
@@ -44,6 +80,10 @@ test("the parking badge follows the loaded setting on manual and automatic refre
     await refresh.click();
     await expect(badge).toHaveText("확인 불가");
     await expect(page.locator(".data-error")).toHaveCount(0);
+    await changeStatus({ sgov_parking_enabled: false });
+    await page.goto("/portfolio");
+    await expect(page.locator(".engine-strip")).toHaveCount(0);
+    await expect(page.getByRole("region", { name: "보유 종목 표" })).toContainText("파킹 3주");
   } finally {
     await rm(sgovStatusFile, { force: true });
   }
@@ -64,7 +104,7 @@ test("SGOV-only holdings separate parked shares and settled cash without countin
     await expect(cards.nth(2).locator("strong")).toHaveText("-2.5 USD");
     await expect(cards.nth(3).locator("strong")).toHaveText("-0.85 USD");
     await expect(cards.nth(3).locator(".pnl-value")).toHaveAttribute("data-direction", "loss");
-    await expect(page.locator(".strip-parking")).toHaveCount(0);
+    await expect(page.locator(".engine-strip")).not.toContainText("SGOV");
     await expect(page.locator(".dashboard-page")).not.toContainText(/파킹|SGOV 평가금액|SGOV 매도 체결 후/);
     await expect(page.getByRole("link", { name: "보류 사유 확인 ↗" })).toHaveAttribute("href", "/status");
     await expect(page.locator(".strategy-reference")).toContainText("QQQ 종가 > 520.2 USD");
@@ -174,14 +214,14 @@ test("a parking quote failure does not override the reported mode or order readi
   await page.goto("/status");
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("START");
   await expect(page.locator(".strip-orders .status-badge")).toHaveText("활성");
-  await expect(page.locator(".strip-parking .status-badge")).toHaveText("활성");
+  await expect(page.getByText("SGOV 파킹 설정", { exact: true }).locator("..").locator(".status-badge")).toHaveText("활성");
   const parking = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "SGOV 파킹", exact: true }) });
   await expect(parking).toContainText("오류");
   await expect(parking).toContainText("SGOV 매수·매도 호가 조회");
   await expect(parking).toContainText("dependency_timeout");
   await expect(parking.getByRole("cell").last()).toContainText("05:45:00");
   await page.goto("/strategy");
-  await expect(page.locator(".strip-parking .status-badge")).toHaveText("활성");
+  await expect(page.locator(".engine-strip")).toHaveCount(0);
   await expect(page.locator(".strategy-panel .badge")).toHaveText("v1.4");
   await expect(page.getByText("현재 전략 버전").locator("..").locator("dd")).toHaveText("1.4");
   await expect(page.getByRole("heading", { name: "SGOV 달러 파킹" })).toBeVisible();
@@ -191,7 +231,7 @@ test("a parking quote failure does not override the reported mode or order readi
 
 test("a 1.4 engine keeps the original strategy version on earlier orders", async ({ page }) => {
   await page.goto("/trades/demo-order-11");
-  await expect(page.locator(".strip-version b")).toHaveText("v1.4");
+  await expect(page.locator(".engine-strip")).toHaveCount(0);
   await expect(page.getByText("전략 버전", { exact: true }).locator("..").locator("dd")).toHaveText("1.3");
 });
 

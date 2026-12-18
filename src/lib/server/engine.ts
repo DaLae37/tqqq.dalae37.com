@@ -132,15 +132,19 @@ export async function overview(resources: readonly (keyof Overview)[] = ["status
   }
   const account = Promise.all([load("status", "status"), load("portfolio", "portfolio")]);
   // The SGOV engine no longer publishes annual-pnl. Keep it for earlier engines only.
-  const [[status, portfolio], versionRecords, annual, live, ready] = await Promise.all([
-    account, resources.includes("versions") ? records("strategy-versions") : skipped,
+  const [[status, portfolio], versions, annual, live, ready] = await Promise.all([
+    account, resources.includes("versions") ? strategyVersions() : skipped,
     account.then(([status, portfolio]) => supportsSgov({ status, portfolio }) || portfolio.data?.initialized === false ||
       portfolio.data?.realized_pnl !== undefined
       ? skipped : load("annual", "annual-pnl")),
     load("live", "live"), load("ready", "ready"),
   ]);
-  const versions = { ...versionRecords, data: versionRecords.data ? { items: versionRecords.data.items, limit: 200, offset: 0 } : null };
   return { status, portfolio, versions, annual, live, ready };
+}
+
+export async function strategyVersions(): Promise<Overview["versions"]> {
+  const result = await records("strategy-versions");
+  return { ...result, data: result.data ? { items: result.data.items, limit: 200, offset: 0 } : null };
 }
 
 export async function records<R extends "orders" | "signals" | "order-events" | "strategy-versions">(resource: R) {
