@@ -77,9 +77,13 @@ export const statusSchema = z.object({
 });
 
 const cycleSchema = z.object({
-  id: text, strategy_version: text, opened_at: timestamp, entry_price: decimal,
+  id: text, strategy_version: text, config_hash: maybeText, opened_at: timestamp, entry_price: decimal,
   initial_quantity: integer, remaining: integer, completed: z.array(text), unavailable: z.array(text),
   stage_fills: z.record(z.string(), integer).optional(),
+}).transform((cycle) => {
+  // Match the pinned snapshot on the server without adding the hash to public portfolio JSON.
+  if ("config_hash" in cycle) Object.defineProperty(cycle, "config_hash", { enumerable: false });
+  return cycle;
 });
 const snapshotSchema = z.object({
   at: timestamp.optional(), cash: maybeDecimal, settled_cash: maybeDecimal, orderable: maybeDecimal,

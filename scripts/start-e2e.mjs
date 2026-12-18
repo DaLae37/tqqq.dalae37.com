@@ -11,7 +11,7 @@ const env = { ...process.env, DATA_ADAPTER: "disabled" };
 let upstream, directory;
 if (process.argv.includes("--engine")) {
   // Test-only HTTPS upstream and Secrets Manager endpoint. No real account or AWS calls.
-  const { mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile, sgovRequestsFile } = await import("../tests/fixtures.ts");
+  const { mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile, sgovRequestsFile, strategyScenarioFile } = await import("../tests/fixtures.ts");
   const sgov = process.argv.includes("--sgov");
   directory = await mkdtemp(join(tmpdir(), "dashboard-e2e-"));
   const key = join(directory, "key.pem"), cert = join(directory, "cert.pem"), config = join(directory, "openssl.cnf");
@@ -33,8 +33,9 @@ if (process.argv.includes("--engine")) {
     if (sgov && existsSync(sgovRequestsFile)) await appendFile(sgovRequestsFile, url.pathname + url.search + "\n");
     const resource = /^(?:\/v1|\/health)\/([a-z-]+)$/.exec(url.pathname)?.[1];
     if (request.method !== "GET" || (!["live", "ready"].includes(resource) && request.headers.authorization !== `Bearer ${token}`) || !resources.has(resource)) { response.writeHead(403).end("{}"); return; }
-    const payload = (sgov ? sgovResource : mockResource)(resource, Number(url.searchParams.get("limit") ?? 100), Number(url.searchParams.get("offset") ?? 0));
-    // Only the isolated SGOV test upstream changes during refresh tests.
+    // Overrides and timestamps belong to this response only. Keep the shared fixtures intact.
+    const payload = { ...(sgov ? sgovResource : mockResource)(resource, Number(url.searchParams.get("limit") ?? 100), Number(url.searchParams.get("offset") ?? 0)) };
+    if (!sgov && existsSync(strategyScenarioFile)) Object.assign(payload, JSON.parse(await readFile(strategyScenarioFile, "utf8"))[resource]);
     const override = resource === "status" ? sgovStatusFile : resource === "portfolio" ? sgovPortfolioFile : null;
     if (sgov && override && existsSync(override)) Object.assign(payload, JSON.parse(await readFile(override, "utf8")));
     if (resource === "status") payload.last_check_at = new Date().toISOString();

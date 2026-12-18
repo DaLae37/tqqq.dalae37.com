@@ -49,7 +49,7 @@ test("parking configuration is independent of positions, order permissions and e
   assert.equal(unrealizedPnl(matchedHoldings(data)), "1.65");
 });
 
-test("live version follows status independently of SGOV fields and historical snapshots", () => {
+test("the loaded version follows status independently of SGOV fields and historical snapshots", () => {
   const current = overview();
   const legacy = overview(mockResource);
   assert.equal(strategyVersionLabel(current.status, "v"), "v1.4");

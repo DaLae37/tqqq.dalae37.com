@@ -8,14 +8,14 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("all pages and RSC are public, missing data stays empty and demo routes are removed", async ({ request }) => {
-  for (const path of ["/", "/strategy", "/market", "/trades", "/portfolio", "/engine", "/status", "/dashboard", "/healthz"]) {
+  for (const path of ["/", "/strategy", "/backtest", "/market", "/trades", "/portfolio", "/engine", "/status", "/dashboard", "/healthz"]) {
     const response = await request.get(path);
     expect(response.status()).toBe(200);
     expect(response.headers()["www-authenticate"]).toBeUndefined();
     if (path !== "/healthz") expect(response.headers()["cache-control"]).toContain("no-store");
     expect(await response.text()).not.toContain("8023.76");
   }
-  for (const path of ["/", "/strategy", "/market", "/trades", "/portfolio", "/engine", "/status", "/dashboard"]) expect((await request.get(path, { headers: { RSC: "1" } })).status()).toBe(200);
+  for (const path of ["/", "/strategy", "/backtest", "/market", "/trades", "/portfolio", "/engine", "/status", "/dashboard"]) expect((await request.get(path, { headers: { RSC: "1" } })).status()).toBe(200);
   for (const path of ["/demo", "/demo/market", "/demo/trades", "/api/demo/status", "/api/demo/market", "/api/dashboard/market"]) expect((await request.get(path)).status()).toBe(404);
   const response = await request.get("/api/dashboard/status");
   expect(response.status()).toBe(503);
@@ -116,7 +116,7 @@ for (const width of [1440, 768, 390, 320]) {
     await page.goto("/");
     await expect(page.getByTitle("QQQ 시세 — TradingView 공식 위젯")).toBeVisible();
     await expect(page.locator(".chart-panel iframe")).toHaveCount(1);
-    await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Dashboard", "Strategy", "Engine", "Portfolio", "Trades", "Market", "Status"]);
+    await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Dashboard", "Strategy", "Backtest", "Engine", "Portfolio", "Trades", "Market", "Status"]);
     await expect(page).toHaveTitle("200TQQQ");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("TQQQ 200d MA Strategy Dashboard");
     await expect(page.locator(".site-header")).not.toContainText("TQQQ 200d MA Strategy Dashboard");
@@ -144,11 +144,12 @@ for (const width of [1440, 768, 390, 320]) {
     await page.emulateMedia({ colorScheme: "dark" });
     await expect.poll(() => page.locator(`script[src="${widgetScript}"]`).textContent().then((value) => JSON.parse(value!).theme)).toBe("dark");
     await page.screenshot({ path: `test-results/dashboard-${width}-dark.png`, fullPage: true });
-    for (const [name, path] of [["Strategy", "/strategy"], ["Engine", "/engine"], ["Portfolio", "/portfolio"], ["Trades", "/trades"], ["Market", "/market"], ["Status", "/status"], ["Dashboard", "/"]]) {
+    for (const [name, path] of [["Strategy", "/strategy"], ["Backtest", "/backtest"], ["Engine", "/engine"], ["Portfolio", "/portfolio"], ["Trades", "/trades"], ["Market", "/market"], ["Status", "/status"], ["Dashboard", "/"]]) {
       const link = page.getByRole("navigation").getByRole("link", { name, exact: true });
       await link.click(); await expect(page).toHaveURL(path); await expect(link).toHaveAttribute("aria-current", "page");
       const descriptions: Record<string, string> = {
         Strategy: "QQQ의 200일 이동평균선을 기준으로 TQQQ를 매매하는 전략입니다.",
+        Backtest: "2020.06.01 ~ 2026.12.17 · 1,647거래일 · 모의 투자",
         Engine: "메리츠증권 Super365 계좌에서 TQQQ 매매와 SPYM 적립, SGOV 파킹을 처리하는 엔진의 동작 원리입니다.",
         Market: "TradingView 공식 위젯으로 QQQ·TQQQ·SPYM·SGOV의 시세와 거래량을 확인합니다.",
         Trades: "TQQQ·SPYM·SGOV 주문을 종목·기간·상태별로 찾고 개별 체결 내역을 확인합니다.",
@@ -158,7 +159,7 @@ for (const width of [1440, 768, 390, 320]) {
       };
       await expect(page.locator(".page-heading > div > p:last-child")).toHaveText(descriptions[name]);
       await expect(page.locator(".engine-strip")).toHaveCount(name === "Dashboard" || name === "Status" ? 1 : 0);
-      await expect(page.locator(".refresh-controls")).toHaveCount(name === "Engine" || name === "Market" ? 0 : 1);
+      await expect(page.locator(".refresh-controls")).toHaveCount(name === "Backtest" || name === "Engine" || name === "Market" ? 0 : 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       if (name === "Engine") {
         const stages = page.locator(".engine-flow li");
@@ -170,8 +171,15 @@ for (const width of [1440, 768, 390, 320]) {
       if (name === "Strategy") {
         await expect(page.getByRole("heading", { level: 1 })).toHaveText("Strategy");
         await expect(page.getByRole("heading", { name: "QQQ SMA200으로 판단하고 TQQQ를 매매" })).toBeVisible();
-        await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
-        await expect(page.locator(".strategy-panel .badge")).toHaveText("미연결");
+        await expect(page.getByText("전략 명세 1.5", { exact: true })).toBeVisible();
+        await expect(page.locator(".strategy-panel .strip-version b")).toHaveText("미연결");
+        for (const summary of await page.locator(".strategy-details summary").all()) await summary.click();
+        const examples = page.locator(".profit-examples table");
+        await expect(examples.first().locator("tbody tr").nth(3).locator("td")).toHaveText(["+50%", "17주", "69주"]);
+        await expect(examples.last().locator("tbody tr").nth(1).locator("td")).toHaveText(["+10%", "0주", "8주"]);
+        await expect(page.getByRole("link", { name: "백테스트 결과 보기 ↗" })).toHaveAttribute("href", "/backtest");
+        await expect(page.locator(".backtest, .backtest-table")).toHaveCount(0);
+        await expect(page.locator("main")).not.toContainText("+665.44%");
         const parking = page.locator(".strategy-guide .panel").filter({ has: page.getByRole("heading", { name: "SGOV 달러 파킹" }) });
         await expect(parking.locator("ol li")).toHaveCount(6);
         await expect(parking.locator("ol li").nth(1)).toContainText("추가로 체결된 수량");
@@ -196,6 +204,31 @@ for (const width of [1440, 768, 390, 320]) {
         await page.screenshot({ path: `test-results/strategy-${width}-light.png`, fullPage: true });
         await page.emulateMedia({ colorScheme: "dark" });
         await page.screenshot({ path: `test-results/strategy-${width}-dark.png`, fullPage: true });
+      }
+      if (name === "Backtest") {
+        const report = page.locator(".backtest");
+        await expect(report.getByRole("heading", { level: 1 })).toHaveText("200TQQQ 전략 1.5 백테스트");
+        await expect(report.getByRole("link", { name: "전략 설명 보기 →" })).toHaveAttribute("href", "/strategy");
+        await expect(report).toContainText("모의 투자");
+        await expect(report.locator(".summary-card strong")).toHaveText(["$5,740.81", "+665.44%", "+36.47%", "−21.19%"]);
+        await expect(report.locator(".backtest-bar")).toHaveCount(8);
+        await expect(report).not.toContainText(/전략 1\.4|678\.30%|5,837\.25/);
+        await expect(report.locator(".backtest-table").first()).toContainText("TQQQ 장기 보유");
+        await expect(report.locator(".backtest-table").first()).toContainText("−81.37%");
+        await expect(report).toContainText("−9.09%");
+        await expect(report).toContainText("익절 16회");
+        await expect(report).toContainText("43개 구간");
+        await expect(report).toContainText("미래 수익을 보장하지 않습니다");
+        await report.locator("summary").click();
+        await expect(report.getByText("$68,951.42", { exact: true })).toBeVisible();
+        for (const table of await report.locator(".table-scroll").all()) {
+          expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        }
+        await page.emulateMedia({ colorScheme: "light" });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: `test-results/backtest-${width}-light.png` });
+        await page.emulateMedia({ colorScheme: "dark" });
+        await report.locator(".panel").nth(1).screenshot({ path: `test-results/backtest-annual-${width}-dark.png` });
       }
     }
     expect(errors).toEqual([]);

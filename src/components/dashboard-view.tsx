@@ -1,5 +1,7 @@
-import { strategyVersionLabel, trendSignalLabel } from "@/lib/strategy-reference";
+import { trendSignalLabel } from "@/lib/strategy-reference";
+import { StrategyVersion } from "@/components/strategy-version";
 import { StrategyGuide } from "@/components/strategy-guide";
+import { StrategyBacktest } from "@/components/strategy-backtest";
 import { EnabledBadge, StatusBadge, modeTone } from "@/components/status-badge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -20,7 +22,8 @@ import { findTrade, uniqueFills } from "@/lib/trades";
 
 export async function DashboardView({ segments }: { segments: string[] }) {
   const section = ({ orders: "trades", health: "status" } as Record<string, string>)[segments[0]] ?? segments[0] ?? "";
-  if (segments.length > 2 || !["", "strategy", "market", "trades", "portfolio", "engine", "status"].includes(section) || segments.length > 1 && section !== "trades") notFound();
+  if (segments.length > 2 || !["", "strategy", "backtest", "market", "trades", "portfolio", "engine", "status"].includes(section) || segments.length > 1 && section !== "trades") notFound();
+  if (section === "backtest") return <StrategyBacktest />;
   if (section === "engine") return <EngineGuide />;
   const base = "";
   const title = { "": "TQQQ 200d MA Strategy Dashboard", strategy: "Strategy", market: "Market", trades: segments[1] ? "거래 상세" : "거래 이력", portfolio: "보유 현황", status: "엔진 상태" }[section];
@@ -33,10 +36,10 @@ export async function DashboardView({ segments }: { segments: string[] }) {
     status: "엔진이 실행 중인지, 메리츠증권과 연결되어 있는지 확인합니다. 마지막 전략 평가에서 주문을 보류한 이유도 확인할 수 있습니다.",
   }[section];
   let content: React.ReactNode;
-  let engineStatus: Overview["status"] | undefined;
+  let engineData: Overview | undefined;
   if (section === "status") {
     const data = await overview(["status", "live", "ready"]);
-    engineStatus = data.status;
+    engineData = data;
     content = <HealthPanel data={data} />;
   } else if (section === "portfolio") {
     const data = await overview(["status", "portfolio", "annual"]);
@@ -85,7 +88,7 @@ export async function DashboardView({ segments }: { segments: string[] }) {
     } else content = <>{!ordersResult.error && <TradeTable items={orders} base={base} truncated={ordersResult.truncated} />}<DataState result={ordersResult} name="주문" />{!ordersResult.error && <p className="footnote">기간 필터는 선택한 시간대의 주문 생성일 기준입니다. ‘상세’에서 체결 시각과 수량을 확인할 수 있습니다.</p>}</>;
   } else {
     const [data, ordersResult] = await Promise.all([overview(["status", "portfolio"]), readResource("orders", 5)]);
-    engineStatus = data.status;
+    engineData = data;
     const status = data.status.data;
     const assessment = status?.assessment;
     // Only legacy QQQ signals need a strategy snapshot to verify the SMA period.
@@ -98,19 +101,20 @@ export async function DashboardView({ segments }: { segments: string[] }) {
   }
   return <div className="dashboard-page">
     <header className="page-heading"><div><p className="eyebrow">{section ? section.toUpperCase() : "DASHBOARD"}</p><h1>{title}</h1><p>{description}</p></div>{section !== "market" && <RefreshControl />}</header>
-    {engineStatus && <EngineStrip result={engineStatus} detailed={section === "status"} />}
+    {engineData && <EngineStrip data={engineData} detailed={section === "status"} />}
     {content}
   </div>;
 }
 
-function EngineStrip({ result, detailed }: { result: Overview["status"]; detailed: boolean }) {
+function EngineStrip({ data, detailed }: { data: Overview; detailed: boolean }) {
+  const result = data.status;
   const status = result.data;
   const stale = Boolean(status?.last_check_at && Date.now() - Date.parse(status.last_check_at) > 120000);
   return <>
     <div className="engine-strip"><StatusBadge tone={result.error || stale ? "neutral" : modeTone(status?.mode)}>{result.error ? "상태 확인 불가" : `${status?.mode.toUpperCase() ?? "—"}${stale ? " / 마지막 점검 후 2분 경과" : ""}`}</StatusBadge>
       <span className="strip-orders">{status && !result.error ? <>신규 주문 {stale ? <StatusBadge tone="neutral">확인 필요</StatusBadge> : <EnabledBadge value={status.orders_enabled} />}{status.mode === "pause" && <span className="strip-label">관찰 중</span>}</> : "신규 주문 가능 여부 미확인"}</span>
       <span className="strip-strategy">
-        <span className="strip-divider" /><span className="strip-version"><span className="strip-label">전략</span> <b>{strategyVersionLabel(result, "v")}</b></span>
+        <span className="strip-divider" /><StrategyVersion data={data} />
       </span>
       <span className="strip-time">{!result.error && <><span className="strip-label">엔진 상태 조회</span> <time>{time(result.fetchedAt)} KST</time></>}</span>
       {detailed ? <Link className="text-link" href="/engine">엔진 동작 원리 ↗</Link> : <Link className="text-link" href="/status">엔진 상태 상세 ↗</Link>}</div>

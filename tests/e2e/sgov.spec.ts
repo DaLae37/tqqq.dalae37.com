@@ -19,6 +19,8 @@ test("each page requests only the engine resources used by its content", async (
     await check("/market", []);
     await check("/dashboard/market", []);
     await check("/engine", []);
+    await check("/backtest", []);
+    await check("/dashboard/backtest", []);
     await check("/trades", [orders]);
     await check("/dashboard/orders", [orders]);
     await check("/trades/missing", [orders]);
@@ -222,8 +224,10 @@ test("a parking quote failure does not override the reported mode or order readi
   await expect(parking.getByRole("cell").last()).toContainText("05:45:00");
   await page.goto("/strategy");
   await expect(page.locator(".engine-strip")).toHaveCount(0);
-  await expect(page.locator(".strategy-panel .badge")).toHaveText("v1.4");
-  await expect(page.getByText("현재 전략 버전").locator("..").locator("dd")).toHaveText("1.4");
+  await expect(page.locator(".strategy-panel .strip-version b")).toHaveText("v1.4");
+  await expect(page.locator(".strategy-panel")).toContainText("장부의 분할 익절 설정");
+  await expect(page.locator(".profit-steps > div").first()).toContainText("잔량의 10%");
+  await expect(page.locator(".profit-steps")).not.toContainText("대기");
   await expect(page.getByRole("heading", { name: "SGOV 달러 파킹" })).toBeVisible();
   await expect(page.getByText("마지막 평가 시 SGOV 파킹").locator("..")).toContainText("4주");
   await expect(page.locator(".strategy-panel")).toContainText("TQQQ 매수 전 SGOV");

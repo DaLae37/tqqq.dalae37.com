@@ -6,13 +6,18 @@ Dashboard에서 엔진의 실행 모드, 상태 조회 시각, 총 평가자산�
 |---|---|
 | QQQ 확정 종가가 매수선보다 높거나 매도선보다 낮은지 | [Dashboard](https://tqqq.dalae37.com/) |
 | 현재 완충 폭, 사이클 기준 단가와 분할 익절 진행 단계 | [Strategy](https://tqqq.dalae37.com/strategy) |
+| 전략 1.5의 모의 거래, 장기 보유 비교, 연도별 수익률과 최대 낙폭 | [Backtest](https://tqqq.dalae37.com/backtest) |
 | 엔진의 기술 스택과 전략 판단이 주문·체결로 이어지는 과정 | [Engine](https://tqqq.dalae37.com/engine) |
 | 종목별 평가손익, SPYM 적립 예산과 출금 대기 자금, SGOV 파킹 수량 | [Portfolio](https://tqqq.dalae37.com/portfolio) |
 | 주문의 접수·거절·부분 체결과 개별 체결 시각 | [Trades](https://tqqq.dalae37.com/trades) |
 | QQQ, TQQQ, SPYM, SGOV의 가격과 거래량, QQQ와 TQQQ의 SMA200 | [Market](https://tqqq.dalae37.com/market) |
 | 읽기 API, 메리츠 연결과 주문 보류 사유 | [Status](https://tqqq.dalae37.com/status) |
 
-Dashboard와 Status 상단에서 엔진의 실행 모드, 신규 주문 가능 여부와 현재 전략 버전을 확인합니다. Strategy의 **전략 명세 1.4**는 이 안내에서 설명하는 버전입니다. 거래 상세에는 주문 당시의 전략 버전이 표시됩니다.
+Dashboard와 Status 상단에서 엔진의 실행 모드와 신규 주문 가능 여부를 확인합니다. Status의 **설정 전략**은 엔진이 시작할 때 읽은 버전입니다.
+
+Dashboard, Strategy, Portfolio의 **적용 전략**은 보유 중인 TQQQ 사이클을 따릅니다. 사이클이 없으면 장부에 등록된 버전을 표시합니다. 예를 들어 설정이 1.5이고 장부가 1.4이면 두 버전과 **전략 전환 대기**가 함께 보입니다. 기존 사이클에는 1.4의 익절 비율이 유지됩니다.
+
+Strategy의 [전략 명세 1.5](STRATEGY.md)와 수량 예시는 전략을 설명하는 자료입니다. Backtest는 과거 시세로 계산한 모의 결과입니다. 실제 체결은 Trades에서 주문 당시의 전략 버전과 함께 확인합니다.
 
 Status의 **연결 상태와 실행 상태**에서 **SGOV 파킹 설정**을 확인합니다. 엔진이 시작할 때 읽은 설정에 따라 **활성** 또는 **비활성**으로 표시합니다. 이전 엔진에서 설정값을 보내지 않거나 값을 확인할 수 없으면 **확인 불가**로 표시합니다. 파킹이 활성 상태여도 주문은 보류될 수 있습니다.
 

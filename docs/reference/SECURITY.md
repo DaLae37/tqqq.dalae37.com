@@ -4,7 +4,7 @@
 
 | 경로 | 노출 범위 |
 |---|---|
-| `/`, `/strategy`, `/market`, `/trades/*`, `/portfolio`, `/engine`, `/status` | 로그인 없는 공개 화면. `/dashboard/*`는 기존 경로 호환용 |
+| `/`, `/strategy`, `/backtest`, `/market`, `/trades/*`, `/portfolio`, `/engine`, `/status` | 로그인 없는 공개 화면. `/dashboard/*`는 기존 경로 호환용 |
 | `/api/dashboard/*` | 허용 목록의 공개 GET. Zod 스키마의 필드만 반환 |
 | `/healthz` | 웹 프로세스 상태와 서비스명 |
 | 엔진 `/v1/*` | Next.js 서버에서 전용 Bearer 토큰으로 호출 |

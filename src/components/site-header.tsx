@@ -6,7 +6,7 @@ import { siteTitle } from "@/lib/site";
 
 export function SiteHeader() {
   const pathname = usePathname();
-  const navigation = [{ path: "", label: "Dashboard" }, { path: "/strategy", label: "Strategy" },
+  const navigation = [{ path: "", label: "Dashboard" }, { path: "/strategy", label: "Strategy" }, { path: "/backtest", label: "Backtest" },
     { path: "/engine", label: "Engine" }, { path: "/portfolio", label: "Portfolio" },
     { path: "/trades", label: "Trades" }, { path: "/market", label: "Market" }, { path: "/status", label: "Status" }];
   const current = pathname.replace(/^\/dashboard(?=\/|$)/, "").replace(/^\/orders(?=\/|$)/, "/trades").replace(/^\/health(?=\/|$)/, "/status") || "/";

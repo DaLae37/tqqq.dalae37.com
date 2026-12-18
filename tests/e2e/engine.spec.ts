@@ -1,4 +1,6 @@
+import { rm, writeFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
+import { strategyScenario, strategyScenarioFile } from "../fixtures";
 
 // Only this test server uses synthetic upstream responses; the app has no mock adapter.
 test("public BFF reads the authenticated engine on the server and strips credentials", async ({ request }) => {
@@ -64,11 +66,11 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(page.getByRole("heading", { name: "연도별 실현손익" })).toBeVisible();
   await expect(page.getByRole("row").filter({ has: page.getByRole("cell", { name: "2026", exact: true }) })).toContainText("+324,500.125 KRW");
   await page.goto("/strategy");
-  await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
+  await expect(page.getByText("전략 명세 1.5", { exact: true })).toBeVisible();
   await expect(page.locator(".engine-strip")).toHaveCount(0);
-  await expect(page.locator(".strategy-panel .badge")).toHaveText("v1.3");
+  await expect(page.locator(".strategy-panel .strip-version b")).toHaveText("v1.3");
   await expect(page.locator(".profit-steps > div").filter({ hasText: "+25%" })).toContainText("부분 체결");
-  await expect(page.getByText("현재 전략 버전").locator("..").locator("dd")).toHaveText("1.3");
+  await expect(page.locator(".strategy-panel .strip-version")).toContainText("적용 전략");
   await expect(page.locator(".strategy-panel")).toContainText("기존 주문의 접수·체결 여부 확인 중");
   await expect(page.locator(".strategy-panel dt").filter({ hasText: "현재 사이클 기준 단가" }).locator("..")).toContainText("54.23 USD");
   const evidence = page.locator(".strategy-guide .panel").last();
@@ -76,6 +78,46 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(evidence).toContainText("520.2 USD");
   await expect(evidence).toContainText("499.8 USD");
   await page.screenshot({ path: "test-results/strategy-engine-mobile-dark.png", fullPage: true });
+});
+
+test("the cycle retains 1.4 until the ledger switches to 1.5, independently of the guide", async ({ page, request }) => {
+  await page.route("https://s3.tradingview.com/**", route => route.abort());
+  const versions = page.locator(".strip-version");
+  const steps = page.locator(".profit-steps > div");
+  try {
+    await writeFile(strategyScenarioFile, JSON.stringify(strategyScenario("1.5", "1.4", true)));
+    const portfolio = await request.get("/api/dashboard/portfolio");
+    expect(portfolio.ok()).toBe(true);
+    expect(await portfolio.text()).not.toContain("synthetic-cycle-");
+    for (const path of ["/", "/portfolio", "/strategy"]) {
+      await page.goto(path);
+      await expect(versions.locator("b")).toHaveText(["v1.4", "v1.5"]);
+      await expect(versions).toContainText("전략 전환 대기");
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 980 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        expect(await versions.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(width);
+        if (path === "/strategy") await page.locator(".strategy-panel").screenshot({ path: `test-results/strategy-transition-${width}.png` });
+      }
+    }
+    await expect(steps.first()).toContainText("완료");
+    await expect(steps.first()).toContainText("잔량의 10%");
+    await expect(steps.nth(2)).toContainText("잔량의 10%");
+    await writeFile(strategyScenarioFile, JSON.stringify(strategyScenario("1.5", "1.5", true)));
+    await page.getByRole("button", { name: /새로고침/ }).click();
+    await expect(versions.locator("b")).toHaveText(["v1.5"]);
+    await expect(versions).not.toContainText("전략 전환 대기");
+    await expect(steps.first()).toContainText("잔량의 5%");
+    await expect(steps.nth(2)).toContainText("잔량의 20%");
+    await writeFile(strategyScenarioFile, JSON.stringify({ ...strategyScenario("1.5", "1.5", true), "strategy-versions": { items: [{}] } }));
+    await page.reload();
+    await expect(steps).toHaveCount(0);
+    await expect(page.locator(".strategy-panel")).toContainText("적용 전략의 분할 익절 설정을 확인할 수 없습니다");
+    await page.goto("/trades/demo-order-2");
+    await expect(page.getByText("전략 버전", { exact: true }).locator("..").locator("dd")).toHaveText("1.3");
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
 });
 
 test("Dashboard and Status share the same status fields and space below the strip", async ({ page }) => {

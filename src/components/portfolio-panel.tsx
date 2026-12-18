@@ -2,6 +2,7 @@ import type { Overview } from "@/lib/contracts";
 import { money, readFailure, time } from "@/lib/format";
 import { latestUsdSnapshot, matchedHoldings, sgovPosition, supportsSgov } from "@/lib/holdings";
 import { ProfitLoss } from "@/components/profit-loss";
+import { StrategyVersion } from "@/components/strategy-version";
 
 export function PortfolioPanel({ data }: { data: Overview }) {
   const portfolio = data.portfolio.data?.portfolio;
@@ -17,7 +18,7 @@ export function PortfolioPanel({ data }: { data: Overview }) {
   const spym = holding && holding.quantity === portfolio?.spym ? holding : null;
   const funding = data.status.data?.assessment?.funding;
   return <div className="page-sections portfolio-panel">
-    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">POSITIONS</p><h2>보유 종목</h2></div></div>
+    <section className="panel"><div className="panel-heading"><div><p className="eyebrow">POSITIONS</p><h2>보유 종목</h2></div><StrategyVersion data={data} /></div>
       {portfolio && hasPositions ? <>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="보유 종목 표"><table><thead><tr><th>종목</th><th>장부 수량</th><th>매입 기준</th><th>평가금액</th><th>평가손익</th></tr></thead><tbody>
           {(["TQQQ", "SPYM", "SGOV"] as const).map(symbol => {

@@ -73,6 +73,23 @@ test("orders preserve SPYM trades without publishing unsupported reasons", () =>
   const parsed = resourceSchemas.orders.parse({ ...orders, items: [{ ...order, reason: "LEGACY_REASON" }] });
   assert.deepEqual(parsed.items, [{ ...order, reason: undefined }]);
 });
+test("historical fills and events stay with the order and signal from their own strategy", () => {
+  const versions = ["1.1", "1.2", "1.3", "1.4", "1.5"];
+  const base = resourceSchemas.orders.parse(mockResource("orders")).items[1];
+  const orders = resourceSchemas.orders.parse({ limit: 100, offset: 0, items: versions.map(version => ({
+    ...base, id: `order-${version}`, parent_id: `signal-${version}`, strategy_version: version,
+  })) }).items;
+  const signals = resourceSchemas.signals.parse({ limit: 100, offset: 0, items: orders.map(order => ({
+    ...order, id: order.parent_id, parent_id: null, status: "READY", filled_quantity: 0,
+  })) }).items;
+  const fill = resourceSchemas.fills.parse(mockResource("fills")).items[1];
+  const page = { limit: 100, offset: 0, items: orders.map(order => ({ ...fill, trade_id: order.id, event_id: `fill-${order.id}` })) };
+  for (const schema of [resourceSchemas.fills, resourceSchemas["order-events"]]) {
+    const fills = uniqueFills(schema.parse(page).items);
+    assert.deepEqual(fills.map(event => findTrade(orders, event.trade_id)?.strategy_version), versions);
+    assert.deepEqual(orders.map(order => findTrade(signals, order.parent_id!)?.strategy_version), versions);
+  }
+});
 test("fills deduplicate by order and execution, never cumulative quantity", () => {
   const events = resourceSchemas["order-events"].parse(mockResource("order-events")).items;
   const fill = events.find((item) => item.event_type === "FILL")!;

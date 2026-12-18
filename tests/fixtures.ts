@@ -5,6 +5,7 @@ export const mockAt = "2026-11-12T20:45:00Z";
 export const sgovStatusFile = "test-results/sgov-status.json";
 export const sgovPortfolioFile = "test-results/sgov-portfolio.json";
 export const sgovRequestsFile = "test-results/sgov-requests.log";
+export const strategyScenarioFile = "test-results/strategy-scenario.json";
 const legacyConfig = {
   version: "1.3", sma_period: 200, buy_buffer: "0.01", sell_buffer: "0.01",
   take_profit_enabled: true, steps: [
@@ -113,6 +114,26 @@ export function mockResource(resource: Resource, limit = 100, offset = 0): unkno
     return { items: fixture.items.slice(offset, offset + limit), limit, offset };
   }
   return fixture;
+}
+
+export function strategyScenario(loaded: "1.4" | "1.5", ledger: "1.4" | "1.5", holding: boolean) {
+  const snapshot = { ...config, version: ledger, steps: config.steps.map(step => {
+    if (ledger === "1.5" && step.threshold === "0.10") return { ...step, fraction: "0.05" };
+    if (ledger === "1.5" && step.threshold === "0.50") return { ...step, fraction: "0.20" };
+    return step;
+  }) };
+  const hash = `synthetic-cycle-${ledger}`;
+  const sold = ledger === "1.5" ? 5 : 10;
+  const cycle = holding ? { ...fixtures.portfolio.portfolio.cycle, strategy_version: ledger, config_hash: hash,
+    entry_price: "100", remaining: 100 - sold, completed: ["0.1"], stage_fills: { "0.100": sold } } : null;
+  return {
+    status: { ...fixtures.status, strategy_version: loaded },
+    portfolio: { ...fixtures.portfolio, strategy_version: ledger,
+      portfolio: { ...fixtures.portfolio.portfolio, tqqq: cycle?.remaining ?? 0, cycle } },
+    "strategy-versions": { ...fixtures["strategy-versions"], items: [
+      { ...fixtures["strategy-versions"].items[0], version: ledger, config_hash: hash, config_snapshot: snapshot },
+    ] },
+  };
 }
 
 export function sgovResource(resource: Resource, limit = 100, offset = 0): unknown {

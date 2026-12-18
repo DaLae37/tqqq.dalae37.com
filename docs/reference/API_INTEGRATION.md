@@ -8,6 +8,7 @@
 |---|---|---|
 | Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/orders?limit=5&offset=0` | 모드, 평가 기준선·주문 보류 여부, 자산·손익 요약, 최근 주문 5건 |
 | Strategy | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions` | 마지막 판단 근거, 완충 폭, 사이클과 익절 단계 |
+| Backtest | 없음 | 전략 1.5의 모의 거래와 장기 보유 결과. 시세와 계좌를 실시간으로 조회하지 않음 |
 | Engine | 없음 | 기술 스택과 주문 흐름도. 엔진 연결 없이 표시 |
 | Market | 없음 | 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
 | Trades | `/v1/orders`. 상세에서 주문을 찾으면 `/v1/order-events`, 연결 신호를 찾을 키가 있으면 `/v1/signals` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
@@ -23,8 +24,23 @@
 
 ## 전략 버전
 
-- Strategy의 설명은 [전략 명세 1.4](../guides/STRATEGY.md)를 따른다. 현재 버전은 `/v1/status`의 `strategy_version`에서만 읽는다. 1.3이면 그대로 표시하고 `unavailable`은 미제공으로 처리한다.
-- 주문은 `/v1/orders`의 개별 `strategy_version`을 유지한다. `/v1/strategy-versions`의 각 스냅샷도 해당 버전에 속한다. 현재 설정은 엔진 버전과 일치하고 `deactivated_at`이 없는 항목에서 읽는다.
+Strategy의 설명과 100주·8주 예시는 [전략 명세 1.5](../guides/STRATEGY.md)를 따른다. Backtest는 [사전에 검증한 결과](../../src/components/strategy-backtest.tsx)를 표시한다. 운영 전략이 바뀌어도 백테스트는 자동으로 바뀌지 않는다. 예시와 백테스트 수치는 계좌 평가와 손익 합산에 사용하지 않는다.
+
+| 구분 | 엔진 응답 | 표시 기준 |
+|---|---|---|
+| 설정 전략 | `/v1/status`의 `strategy_version` | 엔진이 로드한 설정. Status는 이 값만 표시한다. |
+| 장부 전략 | `/v1/portfolio` 최상위 `strategy_version` | 활성 사이클이 없을 때의 적용 전략 |
+| 사이클 전략 | `/v1/portfolio`의 `portfolio.cycle.strategy_version` | 활성 사이클이 있으면 이 버전을 우선한다. |
+
+Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략과 다르면 두 버전과 **전략 전환 대기**를 표시한다. 예를 들어 새 엔진이 pause 상태에서 1.5를 읽었더라도 장부가 1.4이면 1.4의 비율을 유지한다. 버전 차이로 엔진 상태나 주문 가능 여부를 바꾸지 않는다. 장부를 확인할 수 없으면 설정 전략만 표시하며 `unavailable`은 미제공으로 처리한다.
+
+1. `/v1/strategy-versions`의 `items[].version`을 웹의 `strategy_version`으로 변환한다. 이 값과 `config_snapshot.version`이 모두 적용 전략과 일치해야 한다.
+2. 장부의 활성 설정은 `deactivated_at === null`로 확인한다. 사이클에 `config_hash`가 있으면 서버에서 설정 해시도 대조한다. 장부와 버전이 다른 사이클에 한해 해시까지 일치하는 이전 스냅샷을 사용할 수 있다. 사이클 해시는 공개 포트폴리오 응답에 추가하지 않는다.
+3. 조건을 만족하는 스냅샷이 정확히 한 건일 때만 `take_profit_enabled`, `steps`, `repeat_every`, `repeat_fraction`을 읽는다. 없거나 여러 건이면 익절 설정을 확인할 수 없다고 표시한다.
+4. 사이클이 없으면 장부의 익절 설정만 표시한다. 보유 중에는 `entry_price`와 `remaining`을 표시하고, 단계 키를 Decimal로 비교한다. `0.1`, `0.10`, `0.100`은 같은 단계다. 기본 단계 이후에는 엔진이 기록한 단계 중 반복 간격과 일치하는 값만 추가한다.
+5. `completed`는 완료, `unavailable`은 실행 불가, 나머지 중 `stage_fills`가 양수인 단계는 부분 체결, 그 외에는 대기다. 부분 체결 후의 목표 수량은 현재 잔량으로 다시 계산하지 않는다.
+
+`/v1/orders`와 `/v1/signals`는 생성 당시의 `strategy_version`을 보존한다. `/v1/fills`와 `/v1/order-events`의 `trade_id`로 원주문을 확인한다. 현재 전략의 익절 비율로 과거 체결 수량을 환산하지 않는다.
 
 ## 마지막 평가와 주문 가능 여부
 

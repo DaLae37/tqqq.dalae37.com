@@ -4,9 +4,11 @@
 
 ## 전략과 시세
 
-[거래 엔진 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine)은 QQQ의 확정 종가와 200거래일 이동평균을 비교해 TQQQ를 매매합니다. TQQQ를 분할 익절하면 회수한 원금은 SPYM 매수 예산으로 배정하고, 수익금은 현금으로 남깁니다. 파킹을 켜 두면 TQQQ 매수 대기 자금으로 SGOV를 매수할 수 있습니다. [매매 전략 1.4](docs/guides/STRATEGY.md)
+[거래 엔진 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine)은 QQQ의 확정 종가와 200거래일 이동평균을 비교해 TQQQ를 매매합니다. TQQQ를 분할 익절하면 회수한 원금은 SPYM 매수 예산으로 배정하고, 수익금은 현금으로 남깁니다. 파킹을 켜 두면 TQQQ 매수 대기 자금으로 SGOV를 매수할 수 있습니다. [매매 전략 1.5](docs/guides/STRATEGY.md)
 
 Dashboard에서 QQQ 일봉과 SMA200을 보고, 엔진이 마지막으로 확인한 종가와 매수·매도 기준선을 확인합니다. Market에서는 QQQ, TQQQ, SPYM, SGOV 순으로 차트를 볼 수 있습니다. QQQ와 TQQQ 일봉에는 각 종목의 SMA200을 표시합니다. 시세와 거래량은 [TradingView 공식 위젯](https://www.tradingview.com/widget-docs/widgets/charts/advanced-chart/)이 제공합니다.
+
+[Strategy](https://tqqq.dalae37.com/strategy)에서 매매 조건과 현재 보유분의 익절 단계를 확인합니다. [Backtest](https://tqqq.dalae37.com/backtest)에서는 전략 1.5와 TQQQ·QQQ·SPYM 장기 보유의 수익률과 최대 낙폭을 비교할 수 있습니다.
 
 ## 문서
 
