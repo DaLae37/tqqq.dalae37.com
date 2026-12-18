@@ -42,6 +42,19 @@ export function unrealizedPnl(holdings: ReturnType<typeof matchedHoldings>) {
   return total.toFixed();
 }
 
+export function tradingPnl(data: Overview) {
+  const holdings = matchedHoldings(data);
+  const unrealized = unrealizedPnl(holdings);
+  const account = data.portfolio.data;
+  const report = account?.portfolio && !data.portfolio.error && account.initialized !== false ? account.realized_pnl : null;
+  const realized = report?.status === "ready" ? report.amount_usd : null;
+  // Preserve the engine's sub-millisecond precision when matching snapshots.
+  const sameSnapshot = report?.status === "ready" && holdings &&
+    report.as_of.replace(/\+00:00$/, "Z") === holdings.observed_at.replace(/\+00:00$/, "Z");
+  const total = sameSnapshot && unrealized != null && realized != null ? new Decimal(unrealized).plus(realized).toFixed() : null;
+  return { unrealized, realized, total, observedAt: holdings?.observed_at, report };
+}
+
 export function sgovPosition(data: Overview, holdings = matchedHoldings(data)) {
   const ledger = data.portfolio.data?.portfolio;
   const quantity = ledger?.sgov;

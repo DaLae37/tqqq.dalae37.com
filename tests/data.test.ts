@@ -2,9 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resourceSchemas, type OrderEvent } from "../src/lib/contracts.ts";
 import { mockResource } from "./fixtures.ts";
-import { money, threshold, time } from "../src/lib/format.ts";
+import { money, threshold, time, tradeSideLabel } from "../src/lib/format.ts";
 import { findTrade, uniqueFills, filterTrades } from "../src/lib/trades.ts";
 
+test("unknown or missing trade direction never implies a sale", () => {
+  assert.equal(tradeSideLabel("BUY"), "매수");
+  assert.equal(tradeSideLabel("SELL"), "매도");
+  for (const side of [null, undefined, "", "UNKNOWN"]) assert.equal(tradeSideLabel(side), "확인 불가");
+});
 test("all mock resources satisfy the engine response contracts", () => {
   for (const resource of Object.keys(resourceSchemas) as Array<keyof typeof resourceSchemas>) {
     const result = resourceSchemas[resource].safeParse(mockResource(resource));

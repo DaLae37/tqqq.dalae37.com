@@ -1,6 +1,6 @@
 # 시스템 구성
 
-Next.js 서버가 엔진의 읽기 전용 API를 호출하고, 브라우저가 TradingView 공식 위젯을 불러온다. 메리츠증권 Open API 호출, Super365 계좌 접근, 전략 판단·주문과 DB 기록은 [거래 엔진](https://github.com/DaLae37/tqqq.dalae37.com-engine)이 담당한다.
+Next.js 서버가 엔진의 읽기 전용 API를 호출하고, 브라우저가 TradingView 공식 위젯을 불러온다. 메리츠증권 Open API 호출, Super365 계좌 접근, 전략 판단·주문과 DB 기록은 [거래 엔진 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine)이 담당한다.
 
 ```mermaid
 flowchart LR
@@ -27,8 +27,9 @@ App Router, strict TypeScript와 `@/*` 경로를 사용한다. `/dashboard/*`는
 | 화면 요소 | 표시 규칙 |
 |---|---|
 | Engine · Status | `/engine`은 엔진 호출 없이 동작 원리와 흐름도를 표시한다. `/status`는 운영 상태와 최근 진단을 조회한다. 이전 `/health` 경로도 운영 상태를 표시한다. |
-| Dashboard | 엔진 상태, USD 평가자산·평가손익·SGOV 평가금액 카드, QQQ 기준선, TQQQ 시세 미리보기, 최근 주문 5건 |
-| Market | TQQQ, QQQ, SPYM, [SGOV](https://www.tradingview.com/symbols/NYSE-SGOV/)를 한 열에 배치한다. 종목별 위젯·출처 링크·다시 불러오기를 유지하고, 계좌 평가에 위젯 시세를 사용하지 않는다. 전략 판단과 체결 정보는 위젯 밖에서 표시한다. |
+| Dashboard | 엔진 상태, 총 평가자산·평가손익·실현손익·총 매매손익 요약, QQQ 기준선, QQQ 일봉과 SMA200 미리보기, 최근 주문 5건 |
+| Portfolio | Dashboard와 같은 네 가지 요약 지표와 종목별 평가 내역을 표시한다. SGOV 파킹 수량과 직접 보유 수량은 보유 종목 표에서 구분한다. |
+| Market | QQQ, TQQQ, SPYM, [SGOV](https://www.tradingview.com/symbols/NYSE-SGOV/) 순으로 한 열에 배치한다. QQQ와 TQQQ 일봉에는 각 종목의 SMA200을 표시한다. 종목별 위젯·출처 링크·다시 불러오기를 유지하고, 계좌 평가에 위젯 시세를 사용하지 않는다. 전략 판단과 체결 정보는 위젯 밖에서 표시한다. |
 | 전략 판단 | 엔진이 제공한 거래일·소수 정밀도를 유지한다. 매수는 빨간색, 매도는 파란색으로 표시하고 수식은 의미 단위로 줄바꿈한다. 모바일에서는 조건 카드를 세로로 배치한다. |
 | 엔진 상태 | 연결 정상은 초록, `start`는 파랑, `pause`는 노랑, `stop`은 빨강을 사용한다. 상태마다 텍스트를 함께 표시한다. |
 | 금액과 손익 | 공통 `ProfitLoss` 컴포넌트로 이익은 빨강과 +, 손실은 파랑과 −, 0·미제공은 중립색으로 표시한다. |

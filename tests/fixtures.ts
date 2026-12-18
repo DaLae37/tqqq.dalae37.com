@@ -3,6 +3,7 @@ import type { Resource } from "../src/lib/contracts.ts";
 // Synthetic, deterministic examples. Never used as a fallback for the engine.
 export const mockAt = "2026-11-12T20:45:00Z";
 export const sgovStatusFile = "test-results/sgov-status.json";
+export const sgovPortfolioFile = "test-results/sgov-portfolio.json";
 const legacyConfig = {
   version: "1.3", sma_period: 200, buy_buffer: "0.01", sell_buffer: "0.01",
   take_profit_enabled: true, steps: [
@@ -137,7 +138,8 @@ export function sgovResource(resource: Resource, limit = 100, offset = 0): unkno
         funding: { mode: "CASH", parked_sgov: 4, withdrawal_cash: "75", orderable: "420.50" } } };
   }
   if (resource === "portfolio") return { ...fixtures.portfolio, strategy_version: config.version,
-    portfolio: { tqqq: 0, spym: 0, sgov: 5, parked_sgov: 3, sgov_cash_pending: "SELL", trading_cash: "150",
+    realized_pnl: { status: "ready", currency: "USD", amount_usd: "-2.50", as_of: mockAt },
+    portfolio: { tqqq: 0, spym: 0, sgov: 5, parked_sgov: 3, sgov_cash_pending: null, trading_cash: "150",
       profit_cash: "20.50", withdrawal_cash: "50", spym_lots: fixtures.portfolio.portfolio.spym_lots },
     daily_snapshots: { "2026-11-12": { at: mockAt, currency: "USD", equity: "922.65", settled_cash: "120.50", cash: "420.50" } } };
   if (resource === "orders") return { items: orders.slice(offset, offset + limit).map(order => order.created_at < activatedAt ? order : ({

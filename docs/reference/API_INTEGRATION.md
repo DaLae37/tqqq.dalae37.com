@@ -1,20 +1,20 @@
 # 엔진 조회 계약
 
-웹이 공개하는 필드는 [contracts.ts](../../src/lib/contracts.ts), 경로와 오류 처리는 [engine.ts](../../src/lib/server/engine.ts)가 정의한다. 응답에 추가된 필드는 웹 스키마에 등록한 뒤에만 전달된다. 엔진의 필드 의미와 원본 응답은 [읽기 전용 API v1](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/QUERY_API.md)을 따른다.
+웹이 공개하는 필드는 [contracts.ts](../../src/lib/contracts.ts), 경로와 오류 처리는 [engine.ts](../../src/lib/server/engine.ts)가 정의한다. 응답에 추가된 필드는 웹 스키마에 등록한 뒤에만 전달된다. 엔진의 필드 의미와 원본 응답은 [읽기 전용 API v1 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/QUERY_API.md)을 따른다.
 
 ## 화면별 읽기 경로
 
 | 화면 | 엔진 GET | 사용처 |
 |---|---|---|
-| Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions`, `/v1/orders` | 모드, SGOV 파킹 설정, 평가 기준선·보류 사유, 자산·손익 요약, 최근 주문 |
+| Dashboard | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions`, `/v1/orders` | 모드, 평가 기준선·주문 보류 여부, 자산·손익 요약, 최근 주문 |
 | Strategy | `/v1/status`, `/v1/portfolio`, `/v1/strategy-versions` | 마지막 판단 근거, 완충 폭, 사이클과 익절 단계 |
 | Engine | 없음 | 기술 스택과 주문 흐름도. 엔진 연결 없이 표시 |
 | Market | `/v1/status` | 상단 엔진 상태. 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
 | Trades | `/v1/status`, `/v1/orders`. 상세는 `/v1/signals`, `/v1/order-events` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
-| Portfolio | `/v1/status`, `/v1/portfolio` | 보유 수량·평가손익, SPYM 적립·출금 대기 자금, SGOV 파킹 |
+| Portfolio | `/v1/status`, `/v1/portfolio` | 자산·손익 요약, 보유 수량·평가손익, SPYM 적립·출금 대기 자금, SGOV 파킹 |
 | Status | `/v1/status`, `/health/live`, `/health/ready` | 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
 
-- SGOV를 지원하는 엔진에는 `/v1/annual-pnl`이 없다. Dashboard와 Portfolio는 장부·평가·모듈·자금 응답에 SGOV 필드가 있으면 이 조회를 생략한다. 이전 엔진의 연도별 손익은 USD 평가손익과 분리한다.
+- Dashboard는 `/v1/annual-pnl`을 호출하지 않는다. Portfolio에서 이전 엔진의 연도별 원화 손익을 조회할 때만 사용한다. 장부 미초기화, SGOV 지원 또는 `realized_pnl` 필드가 확인되면 생략한다.
 - 공개 BFF는 `/api/dashboard/<resource>`를 사용한다. 화면에서 직접 사용하지 않는 `fills`, `open-orders`, `errors`도 페이지 조회를 지원한다. `live`와 `ready`는 엔진의 `/health/*`에 연결한다.
 - `/api/dashboard/overview`는 전체 요약, `/api/dashboard/trades`는 주문·이벤트 묶음을 반환한다. 두 집계 경로는 쿼리 파라미터를 받지 않는다.
 - 일반 경로는 `limit`(1~200, 기본 100), `offset`(0~100000, 기본 0)만 허용한다. `status`, `portfolio`, `annual-pnl`, `live`, `ready`는 엔진에 페이지 파라미터를 보내지 않는다.
@@ -35,7 +35,7 @@
 | `assessment.signals_persisted` | 보류 사유와 검증된 기준선이 있고 값이 `false`면 해당 평가의 참고 기준선임을 표시한다. `true`만으로 신호 수·주문 접수·체결 여부를 판정하지 않는다. |
 | `modules`, `assessment.modules` | 최상위는 현재 상태, `assessment`는 마지막 평가 시점이다. Status는 현재 상태를 우선하고, 최상위에 `parking`이 없으면 `assessment.modules.parking`을 마지막 평가 기준으로 표시한다. |
 | `health`, `api_health_checked_at`, `api_health_checked`, `consecutive_api_failures` | 거래 DB·스키마·메리츠 연결 및 메리츠 실제 점검 시각·여부·연속 실패 횟수. 첫 점검 전·점검 생략과 실패를 구분한다. |
-| `last_check_at`, `last_evaluation_at` | 마지막 점검이 120초보다 오래되면 관측 오래됨으로 표시한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
+| `last_check_at`, `last_evaluation_at` | 마지막 엔진 점검 후 120초가 지나면 상단에 ‘마지막 점검 후 2분 경과’를 표시한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
 
 모듈은 `idle`, `ready`, `blocked`, `error` 상태를 갖는다. Status에서 `reason`, `blocked_by`, 마지막 점검·성공 시각과 허용된 진단을 확인한다. `health_error_details`는 거래 연결 오류, `last_worker_error_details`는 거래 루프 오류다. `/health/ready`는 읽기 API의 토큰·조회 DB·스키마 점검 결과다. 이 요청의 성공 여부로 다른 조회를 차단하지 않는다.
 
@@ -62,20 +62,36 @@
 
 | 값 | 출처 및 표시 기준 |
 |---|---|
-| USD 평가자산·예수금 | `daily_snapshots`에서 관측 시각 `at`이 있는 최신 항목을 고른다. `currency=USD`인 경우에만 표시하며 오래된 USD 관측으로 대체하지 않는다. |
+| 총 평가자산·예수금 | `daily_snapshots`에서 관측 시각 `at`이 있는 최신 항목을 고른다. `currency=USD`인 경우에만 표시하며 오래된 USD 관측으로 대체하지 않는다. |
 | TQQQ 사이클 기준 단가 | `portfolio.cycle.entry_price`. 외부 추가 매수가 편입되면 남은 보유 수량과 추가 체결로 갱신된 기준 단가를 그대로 읽는다. |
 | SPYM 입고 확인 | `portfolio.spym_transfer_confirmed_at`은 엔진이 마지막으로 입고를 확인해 장부에 반영한 시각이다. KST로 표시하고, 누락·null이면 시각을 생략한다. 입고 영수증과 내부 식별자는 공개 스키마에서 제외한다. |
 | SPYM 적립 예산 | `portfolio.spym_lots`의 배정 잔액 합계. 사용 가능일 `available_day` 전 금액도 포함하므로 현재 매수 가능액과 구분한다. |
-| 보유분 평가손익 | `holdings_valuation`과 장부의 TQQQ·SPYM·SGOV 수량을 대조한 뒤 각 `unrealized_pnl_usd`를 한 번씩 합산한다. 수량이 0으로 확인되면 평가금액과 손익은 0이다. 수량이 다르거나 보유분의 손익이 없으면 합계는 평가 대기다. |
+| 평가손익 | `holdings_valuation`과 장부의 TQQQ·SPYM·SGOV 수량을 대조한 뒤 각 `unrealized_pnl_usd`를 한 번씩 합산한다. 수량이 0으로 확인되면 평가금액과 손익은 0이다. 수량이 다르거나 보유분의 손익이 없으면 합계는 평가 대기다. |
 | SPYM 출금 대기 자금 | `portfolio.withdrawal_cash`는 장부 잔액, `assessment.funding.withdrawal_cash`는 마지막 평가 시점의 금액이다. 예수금에 다시 더하지 않는다. 매도일 이후 미국 5거래일이 모두 지나면 엔진이 남은 금액을 `trading_cash`로 옮긴다. 웹은 전환 시각과 잔액을 추정하지 않는다. |
 | SGOV 보유 수량 | `portfolio.sgov`는 전체, `parked_sgov`는 그중 파킹 수량이다. 직접 보유 수량은 두 값의 차이다. 파킹 수량이 없거나 전체보다 크면 구분하지 않는다. `assessment.funding.parked_sgov`는 마지막 평가 기준 수량이다. |
-| SGOV 평가금액 | `holdings_valuation.SGOV.market_value_usd`가 전체 평가금액이다. 직접 보유분이 섞이면 전체 평가금액 × 파킹 수량 ÷ 전체 수량을 센트 단위로 반올림해 ‘약’으로 표시한다. 예수금이나 `equity`에 더하지 않는다. |
-| 이전 엔진의 확인된 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`의 합계. 정상 조회한 빈 목록의 합계는 0 KRW다. `pending_count`는 연도별 미확정 건수다. `profit_cash`는 남은 익절 수익금이다. |
+| SGOV 평가금액 | Portfolio의 보유 종목 표에 SGOV 전체 평가금액(`holdings_valuation.SGOV.market_value_usd`)을 표시한다. 직접 보유분이 섞이면 전체 평가금액 × 파킹 수량 ÷ 전체 수량을 센트 단위로 반올림해 ‘약’으로 표시한다. 예수금이나 `equity`에 더하지 않는다. |
+| 실현손익 | `/v1/portfolio` 최상위의 `realized_pnl.amount_usd`. TQQQ·SPYM·SGOV의 확정 매도 손익 누계다. `portfolio.profit_cash`는 남은 익절 수익금이므로 사용하지 않는다. |
+| 총 매매손익 | 평가손익과 실현손익의 USD 합계. 두 값이 모두 확인되고 `holdings_valuation.observed_at`과 `realized_pnl.as_of`가 일치할 때만 계산한다. 계좌 평가액에 더하지 않는다. |
+| 이전 엔진의 연도별 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`와 미확정 건수 `pending_count`를 Portfolio의 별도 표에 표시한다. USD 카드에는 사용하지 않는다. |
 | 자금별 잔액 | 기준·추정 예수금, 주문 가능 한도, `funding_debit`은 별개로 표시한다. SPYM 평균 매입 단가는 상태 응답의 `spym_holding.quantity`가 장부 수량과 일치하면 `average_price_usd`와 `observed_at`을 표시한다. 종목별 평가손익, RP·출금 가능액은 추정하지 않는다. |
+
+## 달러 실현손익 연동
+
+`GET /v1/portfolio`의 `portfolio`, `daily_snapshots`와 같은 계층에서 `realized_pnl`을 읽는다. 엔진이 체결 내역과 대조한 메리츠증권의 USD 실현손익을 사용한다. 웹에서 수수료를 다시 차감하지 않는다.
+
+| `realized_pnl` | 표시 기준 |
+|---|---|
+| `status=ready` | `currency="USD"`, `amount_usd`는 부호를 포함할 수 있는 10진 문자열, `as_of`는 대조가 끝난 잔고의 ISO 8601 시각이다. `"0"`도 유효하다. |
+| `status=pending` | 집계 대기. 당일 체결이나 SGOV 잔고 반영을 기다리거나 장부를 다시 대조하는 중이다. `currency="USD"`, `amount_usd`와 `as_of`는 null이다. |
+| `status=unavailable` | 확인 불가. 잔고나 과거 손익을 확인할 수 없거나 장부가 초기화되지 않은 경우다. 금액과 시각은 pending과 같다. |
+| 필드 누락 | 실현손익과 총 매매손익에 미제공을 표시한다. |
+| null, 다른 통화, 형식 오류 | 해당 손익만 확인 불가로 처리한다. 장부와 평가자산 조회는 유지한다. |
+
+엔진은 `as_of`에 잔고 관측 시각을 소수 초까지 그대로 사용한다. UTC의 `Z`와 `+00:00`은 동일하게 처리한다. 시각이 다르면 각 손익은 별도로 표시하고 총 매매손익에는 기준 시각 불일치를 표시한다.
 
 ## SGOV 파킹 상태
 
-`GET /v1/status` 최상위의 `sgov_parking_enabled`는 엔진이 시작할 때 읽은 설정이다. 기존 상태 조회와 함께 상단의 ‘SGOV 파킹’ 배지를 갱신한다.
+`GET /v1/status` 최상위의 `sgov_parking_enabled`는 엔진이 시작할 때 읽은 설정이다. 상태를 조회하는 상세 화면에서 ‘SGOV 파킹 설정’ 배지를 갱신한다. Dashboard에는 배지와 파킹 금액을 표시하지 않는다. SGOV 주문 보류 사유는 Status로 연결한다.
 
 | 응답값 | 표시 |
 |---|---|

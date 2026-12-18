@@ -10,8 +10,8 @@ const reasonLabels = {
   sgov_balance_pending: "SGOV 수량과 USD 잔고·주문 가능 금액 확인 대기",
   sgov_capacity_unverified: "SGOV 주문 직전 매매 가능 수량 또는 매수 예산 확인 필요",
   sgov_daily_job_closed: "오늘 같은 방향의 SGOV 주문 처리 종료",
-  sgov_disabled: "SGOV 파킹 기능 비활성",
-  sgov_entry_pending: "TQQQ 매수 신호에 따라 SGOV를 매도할 시간 대기",
+  sgov_disabled: "SGOV 파킹 실행 조건 미충족",
+  sgov_entry_pending: "TQQQ 매수 신호에 따른 SGOV 매도 가능 시간 대기",
   sgov_entry_unverified: "SGOV 매도 전 기존 TQQQ 매수 신호의 유효성 확인 필요",
   sgov_liquidation_pending: "TQQQ 매수 전 SGOV 미체결 매수 취소·파킹 물량 매도 및 잔고 반영 대기",
   sgov_quote_unavailable: "SGOV 양쪽 호가와 잔량·시각·스프레드 조건 확인 대기",
@@ -37,11 +37,31 @@ export function isKnownWaitReason(value: string): value is keyof typeof reasonLa
   return Object.hasOwn(reasonLabels, value);
 }
 
+const diagnostics: Record<string, string> = {
+  sgov_orderbook: "SGOV 매수·매도 호가 조회",
+  sgov_parking: "SGOV 파킹 주문 처리",
+  startup_pause: "엔진 기동 후 관찰 중",
+  operator_start: "거래 시작 요청",
+  operator_pause: "거래 일시 정지 요청",
+  operator_stop: "거래 중지 요청",
+  dry_run_connections_only: "연결만 점검하는 테스트 모드",
+  trading_prerequisites_unverified: "실거래 조건 확인 필요",
+  api_health_check_pending: "메리츠 API 첫 점검 대기",
+  api_health_retry_pending: "메리츠 API 재점검 대기",
+  api_health_recovered: "메리츠 API 연결 복구",
+  broker_unavailable: "메리츠 API 연결 불가",
+  dependency_health_failed: "거래에 필요한 서비스 점검 실패",
+  health_recovered_requires_start: "연결 복구 후 거래 시작 요청 대기",
+  module_degraded: "일부 모듈의 실행 상태 확인 필요",
+  module_dependencies_unavailable: "선행 모듈 준비 대기",
+  module_failed: "모듈 실행 실패",
+  evaluation_or_execution_failed: "전략 평가 또는 주문 처리 실패",
+  dependency_timeout: "연결된 서비스의 응답 시간 초과",
+};
+
 export function diagnosticLabel(value: string | null | undefined) {
   if (!value) return value;
-  const description = value === "sgov_orderbook" ? "SGOV 매수·매도 호가 조회"
-    : value === "sgov_parking" ? "SGOV 파킹 주문 처리"
-    : isKnownWaitReason(value) ? reasonLabels[value] : null;
+  const description = isKnownWaitReason(value) ? reasonLabels[value] : Object.hasOwn(diagnostics, value) ? diagnostics[value] : null;
   return description ? `${description} (${value})` : value;
 }
 
@@ -51,15 +71,17 @@ export function sgovCashWait(side: "BUY" | "SELL" | null | undefined) {
   return null;
 }
 
-export function assessmentWait(assessment: Status["assessment"]) {
+export function assessmentWait(assessment: Status["assessment"], compact = false) {
   const reason = assessment?.execution_wait_reason;
   if (reason && isKnownWaitReason(reason)) {
+    if (compact && reason.startsWith("sgov_")) return { title: "주문 보류", detail: "보류 사유 확인", href: "/status" };
     return { title: "마지막 평가의 주문 보류 사유", detail: reasonLabels[reason] };
   }
   if (assessment?.status === "setup_required") {
-    const reasons = assessment.requirements?.filter(isKnownWaitReason);
+    const reasons = assessment.requirements?.filter(isKnownWaitReason).filter(item => !compact || !item.startsWith("sgov_"));
     if (reasons?.length) return { title: "마지막 관찰에서 확인할 항목", detail: reasons.map((item) => reasonLabels[item]).join(" · ") };
   }
+  if (compact) return null;
   const parking = assessment?.modules?.parking;
   if (parking?.status === "blocked" && parking.reason && isKnownWaitReason(parking.reason)) {
     return { title: "SGOV 파킹 보류", detail: reasonLabels[parking.reason] };

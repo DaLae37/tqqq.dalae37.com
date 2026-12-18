@@ -11,7 +11,7 @@ const env = { ...process.env, DATA_ADAPTER: "disabled" };
 let upstream, directory;
 if (process.argv.includes("--engine")) {
   // Test-only HTTPS upstream and Secrets Manager endpoint. No real account or AWS calls.
-  const { mockResource, sgovResource, sgovStatusFile } = await import("../tests/fixtures.ts");
+  const { mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile } = await import("../tests/fixtures.ts");
   const sgov = process.argv.includes("--sgov");
   directory = await mkdtemp(join(tmpdir(), "dashboard-e2e-"));
   const key = join(directory, "key.pem"), cert = join(directory, "cert.pem"), config = join(directory, "openssl.cnf");
@@ -33,11 +33,10 @@ if (process.argv.includes("--engine")) {
     const resource = /^(?:\/v1|\/health)\/([a-z-]+)$/.exec(url.pathname)?.[1];
     if (request.method !== "GET" || (!["live", "ready"].includes(resource) && request.headers.authorization !== `Bearer ${token}`) || !resources.has(resource)) { response.writeHead(403).end("{}"); return; }
     const payload = (sgov ? sgovResource : mockResource)(resource, Number(url.searchParams.get("limit") ?? 100), Number(url.searchParams.get("offset") ?? 0));
-    if (resource === "status") {
-      // Only the isolated SGOV test upstream changes during refresh tests.
-      if (sgov && existsSync(sgovStatusFile)) Object.assign(payload, JSON.parse(await readFile(sgovStatusFile, "utf8")));
-      payload.last_check_at = new Date().toISOString();
-    }
+    // Only the isolated SGOV test upstream changes during refresh tests.
+    const override = resource === "status" ? sgovStatusFile : resource === "portfolio" ? sgovPortfolioFile : null;
+    if (sgov && override && existsSync(override)) Object.assign(payload, JSON.parse(await readFile(override, "utf8")));
+    if (resource === "status") payload.last_check_at = new Date().toISOString();
     response.end(JSON.stringify(payload));
   });
   await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));

@@ -27,6 +27,7 @@ test("engine guide works without a connection and leads to the status page", asy
   await expect(page.getByRole("heading", { name: "거래 엔진", exact: true })).toBeVisible();
   await expect(page.locator(".engine-flow li")).toHaveCount(4);
   await expect(page.locator(".engine-stack")).toContainText("Python 3.12");
+  await expect(page.getByRole("link", { name: "엔진 소스 코드 (private) ↗" })).toHaveAttribute("href", "https://github.com/DaLae37/tqqq.dalae37.com-engine");
   await expect(page.locator(".engine-strip, .data-error, .refresh-controls")).toHaveCount(0);
   await page.getByRole("link", { name: "현재 엔진 상태 보기" }).click();
   await expect(page).toHaveURL("/status");
@@ -38,9 +39,23 @@ test("engine guide works without a connection and leads to the status page", asy
   }
 });
 
+test("Dashboard shows only QQQ daily candles and a single 200-period SMA study", async ({ page }) => {
+  for (const path of ["/", "/dashboard"]) {
+    await page.goto(path);
+    await expect(page.locator(".strip-parking")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "QQQ 일봉과 SMA200" })).toBeVisible();
+    const script = page.locator(`.chart-panel script[src="${widgetScript}"]`);
+    await expect(script).toHaveCount(1);
+    const settings = JSON.parse((await script.textContent())!);
+    expect(settings).toMatchObject({ symbol: "NASDAQ:QQQ", interval: "D", style: "1", hide_volume: true });
+    expect(settings.studies).toEqual([{ id: "MASimple@tv-basicstudies", inputs: { length: 200 } }]);
+  }
+});
+
 test("Market stacks all four official charts in order and follows the site theme without engine data", async ({ page }) => {
   await page.goto("/market");
-  const symbols = ["NASDAQ:TQQQ", "NASDAQ:QQQ", "AMEX:SPYM", "NYSE:SGOV"];
+  const symbols = ["NASDAQ:QQQ", "NASDAQ:TQQQ", "AMEX:SPYM", "NYSE:SGOV"];
+  await expect(page.locator(".chart-stack h3")).toHaveText(["QQQ", "TQQQ", "SPYM", "SGOV"]);
   for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     for (const symbol of symbols) {
@@ -53,6 +68,13 @@ test("Market stacks all four official charts in order and follows the site theme
         symbol, interval: "D", allow_symbol_change: false, theme,
       });
       await expect(script).not.toHaveText(/token|orders|signals|fills|8023/);
+      const settings = JSON.parse((await script.textContent())!);
+      expect(settings.hide_volume).toBeUndefined();
+      if (ticker === "QQQ" || ticker === "TQQQ") {
+        expect(settings.studies).toEqual([{ id: "MASimple@tv-basicstudies", inputs: { length: 200 } }]);
+      } else {
+        expect(settings.studies).toBeUndefined();
+      }
     }
   }
   for (const width of [1440, 390]) {
@@ -73,9 +95,9 @@ test("blocked widget offers retry and a source link without synthetic prices", a
   await page.goto("/");
   await expect(page.getByText("TradingView 위젯을 불러오지 못했습니다.", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: "다시 불러오기", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "TQQQ chart", exact: true })).toHaveAttribute("href", "https://www.tradingview.com/symbols/NASDAQ-TQQQ/");
+  await expect(page.getByRole("link", { name: "QQQ chart", exact: true })).toHaveAttribute("href", "https://www.tradingview.com/symbols/NASDAQ-QQQ/");
   await expect(page.locator(".chart-heading")).not.toContainText("$");
-  await expect(page.locator(".summary-card")).toHaveCount(3);
+  await expect(page.locator(".summary-card")).toHaveCount(4);
 });
 
 test("public BFF rejects arbitrary resources, URLs, invalid pagination and writes", async ({ request }) => {
@@ -89,7 +111,7 @@ for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 1000 });
     const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
-    await expect(page.getByTitle("TQQQ 시세 — TradingView 공식 위젯")).toBeVisible();
+    await expect(page.getByTitle("QQQ 시세 — TradingView 공식 위젯")).toBeVisible();
     await expect(page.locator(".chart-panel iframe")).toHaveCount(1);
     await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Dashboard", "Strategy", "Engine", "Portfolio", "Trades", "Market", "Status"]);
     await expect(page).toHaveTitle("200TQQQ");
@@ -105,10 +127,14 @@ for (const width of [1440, 768, 390, 320]) {
     await expect(license.locator("img")).toHaveCount(2);
     for (const icon of await license.locator("img").all()) expect(await icon.evaluate((node) => (node as HTMLImageElement).complete && (node as HTMLImageElement).naturalWidth > 0)).toBe(true);
     await expect(page.locator(".header-links").getByRole("link", { name: "메리츠 Open API ↗", exact: true })).toHaveAttribute("href", "https://openapi.imeritz.com/");
-    await expect(page.locator(".page-heading > div > p:last-child")).toHaveText("메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ자동매매 대시보드입니다.");
+    await expect(page.locator(".page-heading > div > p:last-child")).toHaveText("메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ 자동매매 대시보드입니다.");
     await expect(page.getByRole("heading", { name: "200일선 매매 판단" })).toBeVisible();
     await expect(page.locator(".strategy-reference")).toContainText("QQQ 확정 종가와 SMA200을 확인할 수 없습니다.");
-    await expect(page.locator(".summary-card")).toHaveCount(3);
+    await expect(page.locator(".summary-card").nth(1).locator(".card-label")).toHaveText("평가손익");
+    await expect(page.locator(".reference-buy small")).toHaveText("SMA200 × (1 + 매수 완충 폭)");
+    await expect(page.locator(".reference-sell small")).toHaveText("SMA200 × (1 − 매도 완충 폭)");
+    await expect(page.locator(".summary-card strong")).toHaveText(["미연결", "미연결", "미연결", "미연결"]);
+    await expect(page.locator(".summary-card")).toHaveCount(4);
     await expect(page.locator(".chart-toolbar, .table-filters, .strategy-panel, .demo-banner")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/dashboard-${width}.png`, fullPage: true });
@@ -119,13 +145,13 @@ for (const width of [1440, 768, 390, 320]) {
       const link = page.getByRole("navigation").getByRole("link", { name, exact: true });
       await link.click(); await expect(page).toHaveURL(path); await expect(link).toHaveAttribute("aria-current", "page");
       const descriptions: Record<string, string> = {
-        Strategy: "TQQQ 200d MA 기반 매매 전략 소개입니다.",
+        Strategy: "QQQ의 200일 이동평균선을 기준으로 TQQQ를 매매하는 전략입니다.",
         Engine: "메리츠증권 Super365 계좌에서 TQQQ 매매와 SPYM 적립, SGOV 파킹을 처리하는 엔진의 동작 원리입니다.",
-        Market: "TradingView 공식 위젯으로 TQQQ·QQQ·SPYM·SGOV의 시세와 거래량을 확인합니다.",
+        Market: "TradingView 공식 위젯으로 QQQ·TQQQ·SPYM·SGOV의 시세와 거래량을 확인합니다.",
         Trades: "TQQQ·SPYM·SGOV 주문을 종목·기간·상태별로 찾고 개별 체결 내역을 확인합니다.",
-        Portfolio: "종목별 보유 수량과 평가손익, SPYM 적립 예산과 SGOV에 파킹한 금액을 확인합니다.",
-        Status: "엔진이 실행 중인지, 메리츠증권과 연결되어 있는지 확인합니다. 주문이 보류된 경우에는 마지막 평가 사유를 볼 수 있습니다.",
-        Dashboard: "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ자동매매 대시보드입니다.",
+        Portfolio: "보유 자산과 매매손익, 자금 배분을 확인합니다.",
+        Status: "엔진이 실행 중인지, 메리츠증권과 연결되어 있는지 확인합니다. 마지막 전략 평가에서 주문을 보류한 이유도 확인할 수 있습니다.",
+        Dashboard: "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ 자동매매 대시보드입니다.",
       };
       await expect(page.locator(".page-heading > div > p:last-child")).toHaveText(descriptions[name]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -150,7 +176,9 @@ for (const width of [1440, 768, 390, 320]) {
           expect(await table.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         }
         await expect(page.getByText("확대 2회", { exact: true })).toBeVisible();
-        await expect(page.getByText("이후 +100%마다", { exact: true })).toBeVisible();
+        await expect(parking).toContainText("프리마켓과 애프터마켓");
+        await expect(page.locator(".strategy-guide")).toContainText("5거래일이 지난 금액만");
+        await expect(page.getByText("이후 100%p마다", { exact: true })).toBeVisible();
         await page.emulateMedia({ colorScheme: "light" });
         for (const phrase of await page.locator(".strategy-nowrap").all()) {
           expect(await phrase.evaluate((element) => {

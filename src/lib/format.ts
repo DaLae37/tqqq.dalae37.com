@@ -28,13 +28,14 @@ export function threshold(sma: string | null | undefined, buffer: string | null 
 export const stateLabels: Record<string, string> = {
   FILLED: "체결 완료", PARTIALLY_FILLED: "부분 체결", PARTIAL: "부분 체결", CANCEL_PENDING: "취소 요청 중",
   CANCELLED: "취소 완료", UNKNOWN: "미확정", REJECTED: "주문 거절", REVIEW_REQUIRED: "검토 필요",
-  ORDER_PENDING: "주문 대기", PENDING: "주문 대기", READY: "준비",
+  ORDER_PENDING: "체결 대기", PENDING: "주문 대기", READY: "준비",
   REGULAR: "정규장", PRE_MARKET: "프리마켓", AFTER_MARKET: "애프터마켓", CLOSED: "휴장 / 장 종료",
-  SMA_BUY: "SMA 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
+  STOP_LOSS: "손절", SMA_BUY: "SMA 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
   SPYM_ACCUMULATE: "SPYM 적립", EXTERNAL_BUY: "외부 매수", EXTERNAL_SELL: "외부 매도",
   SGOV_BUY: "SGOV 파킹 매수", SGOV_SELL: "SGOV 파킹 매도",
   ORDER_CREATED: "주문 기록 생성", ORDER_SUBMITTED: "주문 전송 시도", ORDER_ACCEPTED: "증권사 주문 접수",
   ORDER_REJECTED: "주문 거절", FILL: "개별 체결", CANCEL_REQUESTED: "취소 요청", CANCEL_REJECTED: "취소 거절",
   RECONCILED: "주문 상태 대조", MARKET: "시장가", LIMIT: "지정가",
 };
+export function tradeSideLabel(side: string | null | undefined) { return side === "BUY" ? "매수" : side === "SELL" ? "매도" : "확인 불가"; }
 export function label(value: string | null | undefined) { return value ? stateLabels[value] ?? value : "확인되지 않음"; }

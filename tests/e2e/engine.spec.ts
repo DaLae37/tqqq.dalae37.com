@@ -24,11 +24,14 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(page.locator(".strategy-reference")).toContainText("QQQ 종가 > 520.2 USD");
   await expect(page.locator(".strategy-reference")).toContainText("QQQ 종가 < 499.8 USD");
   await expect(page.locator(".strategy-reference")).toContainText("510 USD");
-  await expect(page.locator(".summary-card")).toHaveCount(3);
-  await expect(page.locator(".summary-card").nth(1).locator(".pnl-value")).toHaveAttribute("data-direction", "loss");
-  await expect(page.locator(".summary-card").nth(2).locator(".pnl-value")).toHaveAttribute("data-direction", "gain");
-  await expect(page.locator(".summary-card").nth(2).locator(".pnl-value")).toHaveText("+324,500.125 KRW");
+  const cards = page.locator(".summary-card");
+  await expect(cards.locator(".card-label")).toHaveText(["총 평가자산", "평가손익", "실현손익", "총 매매손익"]);
+  await expect(cards.nth(1).locator(".pnl-value")).toHaveText("-126.1 USD");
+  await expect(cards.nth(1).locator(".pnl-value")).toHaveAttribute("data-direction", "loss");
+  await expect(cards.nth(2).locator("strong")).toHaveText("미제공");
+  await expect(cards.nth(3).locator("strong")).toHaveText("미제공");
   await expect(page.locator("tbody tr")).toHaveCount(5);
+  await expect(page.locator(".trade-panel .panel-heading .badge")).toHaveText("5건");
   await expect(page.locator(".summary-grid")).toContainText("8,023.76");
   await expect(page.locator(".demo-banner")).toHaveCount(0);
   await page.screenshot({ path: "test-results/strategy-reference-engine.png", fullPage: true });
@@ -44,6 +47,10 @@ test("public summary and portfolio retain actual upstream values without demo la
   }
   await page.goto("/portfolio");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("보유 현황");
+  await expect(cards.nth(1).locator(".pnl-value")).toHaveText("-126.1 USD");
+  await expect(cards.nth(2).locator("strong")).toHaveText("미제공");
+  await expect(cards.nth(3).locator("strong")).toHaveText("미제공");
+  await expect(page.locator(".summary-grid")).not.toContainText("KRW");
   await expect(page.locator(".data-error")).toHaveCount(0);
   const holding = page.getByRole("row").filter({ has: page.getByText("SPYM", { exact: true }) });
   await expect(holding).toContainText("마지막 입고 확인");
@@ -52,7 +59,7 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(holding.getByRole("cell").nth(1).locator("time")).toHaveAttribute("datetime", "2026-11-10T17:30:00Z");
   await expect(holding.getByRole("cell").nth(1).locator("time")).toContainText("02:30:00 KST");
   await expect(page.getByRole("cell", { name: /현재 사이클 기준 단가/ })).toContainText("54.23 USD");
-  await expect(page.getByRole("heading", { name: "SPYM 적립 배정 잔액" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "SPYM 적립 예산" })).toBeVisible();
   await expect(page.getByText("SPYM 출금 대기 자금").locator("..")).toContainText("제공되지 않음");
   await expect(page.getByRole("heading", { name: "연도별 실현손익" })).toBeVisible();
   await expect(page.getByRole("row").filter({ has: page.getByRole("cell", { name: "2026", exact: true }) })).toContainText("+324,500.125 KRW");
@@ -60,6 +67,7 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(page.getByText("전략 명세 1.4", { exact: true })).toBeVisible();
   await expect(page.locator(".strip-version b")).toHaveText("v1.3");
   await expect(page.locator(".strategy-panel .badge")).toHaveText("v1.3");
+  await expect(page.locator(".profit-steps > div").filter({ hasText: "+25%" })).toContainText("부분 체결");
   await expect(page.getByText("현재 전략 버전").locator("..").locator("dd")).toHaveText("1.3");
   await expect(page.locator(".strategy-panel")).toContainText("기존 주문의 접수·체결 여부 확인 중");
   await expect(page.locator(".strategy-panel dt").filter({ hasText: "현재 사이클 기준 단가" }).locator("..")).toContainText("54.23 USD");
@@ -90,7 +98,7 @@ test("Status distinguishes read API readiness from trading module readiness", as
   await expect(readApi).toContainText("정상");
   const orders = page.getByRole("row").filter({ has: page.getByRole("cell", { name: "신규 주문", exact: true }) });
   await expect(orders).toContainText("차단");
-  await expect(page.getByText("pause에서는 주문을 쉬고 계좌와 시세를 관찰합니다.", { exact: true })).toBeVisible();
+  await expect(page.getByText("pause에서는 신규 주문을 내지 않고 계좌와 시세를 확인합니다.", { exact: true })).toBeVisible();
   await expect(page.locator(".data-error")).toHaveCount(0);
   const normal = health.locator(".status-badge"), inactive = page.locator(".strip-orders .status-badge");
   await expect(normal).toHaveAttribute("data-tone", "healthy");

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { resourceSchemas, type Overview } from "../src/lib/contracts.ts";
 import { assessmentWait, diagnosticLabel, isKnownWaitReason, sgovCashWait } from "../src/lib/execution-wait.ts";
 import { money, readFailure } from "../src/lib/format.ts";
-import { latestUsdSnapshot, matchedHoldings, sgovPosition, supportsSgov, unrealizedPnl } from "../src/lib/holdings.ts";
+import { latestUsdSnapshot, matchedHoldings, sgovPosition, supportsSgov, tradingPnl, unrealizedPnl } from "../src/lib/holdings.ts";
 import { strategyVersionLabel } from "../src/lib/strategy-reference.ts";
 import { filterTrades } from "../src/lib/trades.ts";
 import { mockAt, mockResource, sgovResource } from "./fixtures.ts";
@@ -151,7 +151,7 @@ test("missing or malformed parking fields do not invalidate the rest of status o
   }
   assert.equal(status.assessment?.funding?.parked_sgov, 4);
   assert.equal(status.assessment?.funding?.withdrawal_cash, "75");
-  assert.equal(ledger.sgov_cash_pending, "SELL");
+  assert.equal(ledger.sgov_cash_pending, null);
   for (const side of ["BUY", "SELL", null, undefined]) {
     const parsed = resourceSchemas.portfolio.parse({ portfolio: { ...ledger, sgov_cash_pending: side } });
     const message = sgovCashWait(parsed.portfolio?.sgov_cash_pending);
@@ -188,5 +188,58 @@ test("SGOV trade history supports external orders, partial fills, cancellations,
   for (const reason of ["SGOV_BUY", "SGOV_SELL", "EXTERNAL_BUY", "EXTERNAL_SELL"]) assert.ok(filtered.some(item => item.reason === reason));
   for (const status of ["PARTIALLY_FILLED", "CANCEL_PENDING", "CANCELLED", "REJECTED", "ORDER_PENDING"]) {
     assert.ok(filtered.some(item => item.status === status));
+  }
+});
+
+test("trading P&L combines only reconciled USD values and never changes broker equity", () => {
+  const data = overview();
+  const account = data.portfolio.data!;
+  const valuation = data.status.data!.holdings_valuation!;
+  const report = account.realized_pnl!;
+  assert.equal(tradingPnl(data).total, "-0.85");
+  assert.equal(latestUsdSnapshot(data)?.equity, "922.65");
+  account.realized_pnl = { status: "ready", currency: "USD", amount_usd: "0", as_of: mockAt };
+  assert.equal(tradingPnl(data).realized, "0");
+  assert.equal(tradingPnl(data).total, "1.65");
+  account.realized_pnl.amount_usd = "-1.65";
+  assert.equal(tradingPnl(data).total, "0");
+  account.realized_pnl.amount_usd = "100.000000000000000001";
+  valuation.SGOV!.unrealized_pnl_usd = "150";
+  assert.equal(tradingPnl(data).total, "250.000000000000000001");
+  account.realized_pnl = report;
+  valuation.observed_at = mockAt.replace("Z", "+00:00");
+  assert.equal(tradingPnl(data).total, "147.5");
+  valuation.observed_at = mockAt.replace("Z", ".000001Z");
+  assert.equal(tradingPnl(data).total, null);
+  assert.equal(tradingPnl(data).realized, "-2.50");
+  valuation.observed_at = mockAt;
+  account.portfolio!.sgov = 4;
+  assert.equal(tradingPnl(data).total, null);
+  assert.equal(tradingPnl(data).unrealized, null);
+  account.initialized = false;
+  assert.equal(tradingPnl(data).realized, null);
+});
+
+test("missing or unverified realized P&L never falls back to profit cash or annual KRW totals", () => {
+  const data = overview(mockResource);
+  const account = data.portfolio.data!;
+  data.annual.data = resourceSchemas["annual-pnl"].parse(mockResource("annual-pnl"));
+  assert.equal(tradingPnl(data).report, undefined);
+  assert.equal(tradingPnl(data).total, null);
+  const ready = { status: "ready", currency: "USD", amount_usd: "100", as_of: mockAt };
+  for (const realized_pnl of [null, { ...ready, currency: "KRW" }, { ...ready, amount_usd: null },
+    { ...ready, amount_usd: 100 }, { ...ready, amount_usd: "NaN" }, { ...ready, as_of: "invalid" },
+    { ...ready, status: "pending" }, { ...ready, status: "unknown" }]) {
+    data.portfolio.data = resourceSchemas.portfolio.parse({ ...account, realized_pnl });
+    assert.equal(tradingPnl(data).report, null);
+    assert.equal(tradingPnl(data).total, null);
+    assert.equal(tradingPnl(data).unrealized, "-126.1");
+  }
+  for (const status of ["pending", "unavailable"]) {
+    data.portfolio.data = resourceSchemas.portfolio.parse({ ...account,
+      realized_pnl: { status, currency: "USD", amount_usd: null, as_of: null } });
+    assert.equal(tradingPnl(data).report?.status, status);
+    assert.equal(tradingPnl(data).realized, null);
+    assert.equal(tradingPnl(data).total, null);
   }
 });

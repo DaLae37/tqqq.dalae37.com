@@ -1,6 +1,6 @@
 # 개발 레퍼런스
 
-기능별로 웹이 받는 데이터, 구현 파일과 회귀 테스트를 함께 확인한다. API를 바꿀 때는 엔진의 응답과 웹의 공개 필드 목록을 대조한다. [엔진 조회 API](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/QUERY_API.md) · [웹 조회 계약](API_INTEGRATION.md)
+기능별로 웹이 받는 데이터, 구현 파일과 회귀 테스트를 함께 확인한다. API를 바꿀 때는 엔진의 응답과 웹의 공개 필드 목록을 대조한다. [엔진 조회 API (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/QUERY_API.md) · [웹 조회 계약](API_INTEGRATION.md)
 
 ## 변경 지점
 
@@ -8,7 +8,7 @@
 
 | 변경 대상 | 계약 | 구현 파일 | 회귀 테스트 |
 |---|---|---|---|
-| 엔진 소개·운영 상태 화면 분리 | [엔진 구조](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/ARCHITECTURE.md) · [조회 계약](API_INTEGRATION.md) | `components/engine-guide.tsx`, `components/health-panel.tsx`, `components/site-header.tsx` | `e2e/dashboard.spec.ts`, `e2e/engine.spec.ts` |
+| 엔진 소개·운영 상태 화면 분리 | [엔진 구조 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/ARCHITECTURE.md) · [조회 계약](API_INTEGRATION.md) | `components/engine-guide.tsx`, `components/health-panel.tsx`, `components/site-header.tsx` | `e2e/dashboard.spec.ts`, `e2e/engine.spec.ts` |
 | 화면 경로·모바일 배치·TradingView 위젯 | [시스템 구성](ARCHITECTURE.md) | `components/dashboard-view.tsx`, `components/price-chart.tsx`, `app/globals.css` | `e2e/dashboard.spec.ts` |
 | QQQ SMA200·평가 시점·주문 보류 사유 | [조회 계약](API_INTEGRATION.md) | `lib/strategy-reference.ts`, `lib/execution-wait.ts`, `components/strategy-reference.tsx`, `components/health-panel.tsx` | `strategy-reference.test.ts`, `e2e/engine.spec.ts` |
 | 장부·입고 확인·신호와 주문 연결 | [조회 계약](API_INTEGRATION.md) | `lib/contracts.ts`, `lib/trades.ts`, `components/portfolio-panel.tsx`, `components/dashboard-view.tsx` | `data.test.ts`, `e2e/engine.spec.ts` |

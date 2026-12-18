@@ -86,9 +86,14 @@ const snapshotSchema = z.object({
   equity: maybeDecimal, currency: maybeText, tqqq: integer.optional(), spym: integer.optional(), sgov: integer.optional().catch(undefined),
   funding_mode: maybeText, funding_fx_rate: maybeDecimal, other_currency_collateral: maybeDecimal,
 });
+const realizedPnlSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("ready"), currency: z.literal("USD"), amount_usd: decimal, as_of: z.iso.datetime({ offset: true }).max(80) }),
+  z.object({ status: z.enum(["pending", "unavailable"]), currency: z.literal("USD"), amount_usd: z.null(), as_of: z.null() }),
+]);
 export const portfolioSchema = z.object({
   initialized: z.boolean().optional(), strategy_version: maybeText, halted: z.boolean().optional(),
   revision: integer.optional(), halt_reason: maybeText,
+  realized_pnl: realizedPnlSchema.nullish().catch(null),
   portfolio: z.object({
     tqqq: integer, spym: integer, trading_cash: decimal, profit_cash: decimal,
     sgov: integer.optional().catch(undefined), parked_sgov: integer.optional().catch(undefined),

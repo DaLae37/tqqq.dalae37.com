@@ -134,7 +134,8 @@ export async function overview(resources: readonly (keyof Overview)[] = ["status
   // The SGOV engine no longer publishes annual-pnl. Keep it for earlier engines only.
   const [[status, portfolio], versionRecords, annual, live, ready] = await Promise.all([
     account, resources.includes("versions") ? records("strategy-versions") : skipped,
-    account.then(([status, portfolio]) => supportsSgov({ status, portfolio }) || portfolio.data?.initialized === false
+    account.then(([status, portfolio]) => supportsSgov({ status, portfolio }) || portfolio.data?.initialized === false ||
+      portfolio.data?.realized_pnl !== undefined
       ? skipped : load("annual", "annual-pnl")),
     load("live", "live"), load("ready", "ready"),
   ]);

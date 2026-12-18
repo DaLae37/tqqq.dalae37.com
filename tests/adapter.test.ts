@@ -116,6 +116,7 @@ test("SGOV overview only reads supported resources and earlier engines still ret
     const current = await overview(["status", "portfolio", "annual"]);
     assert.deepEqual(calls.sort(), ["/v1/portfolio", "/v1/status"]);
     assert.equal(current.portfolio.data?.portfolio?.sgov, 5);
+    assert.equal(current.portfolio.data?.realized_pnl?.amount_usd, "-2.50");
     assert.equal(current.annual.data, null);
     read = mockResource;
     const previous = await overview(["status", "portfolio", "annual"]);
