@@ -15,6 +15,74 @@ function overview(read = sgovResource): Overview {
     versions: result(null), annual: result(null), live: result(null), ready: result(null) };
 }
 
+test("deposit and SMA exit proceeds are subsets of trading cash, separate from equity and P&L", () => {
+  const data = overview();
+  const before = tradingPnl(data);
+  const equity = latestUsdSnapshot(data)?.equity;
+  const account = data.portfolio.data!;
+  data.portfolio.data = resourceSchemas.portfolio.parse({ ...account, portfolio: { ...account.portfolio,
+    trading_cash: "87.123456789123456789", deposit_cash: "30.01", parking_ready_cash: "20.02", sma_exit_cash: "30.03",
+    parking_wait_by_day: { "2026-12-18": "6" }, deposit_sequence: 5, pending_buy_debit: "1",
+    sma_exit_pending: true, withdrawal_cash: "22.2", profit_cash: "11.11" } });
+  const assessment = data.status.data!.assessment!;
+  assessment.funding = { trading_cash: "100", parking_cash: "90", parking_wait_cash: "10",
+    deposit_cash: "60", sma_exit_cash: "5", orderable: "2000" };
+  assert.equal(data.portfolio.data.portfolio?.trading_cash, "87.123456789123456789");
+  assert.equal(data.portfolio.data.portfolio?.deposit_cash, "30.01");
+  assert.equal(data.portfolio.data.portfolio?.sma_exit_cash, "30.03");
+  assert.equal(data.portfolio.data.portfolio?.parking_ready_cash, "20.02");
+  assert.doesNotMatch(JSON.stringify(data.portfolio.data), /deposit_sequence|parking_wait_by_day|pending_buy_debit/);
+  assert.equal(data.portfolio.data.portfolio?.withdrawal_cash, "22.2");
+  assert.equal(data.portfolio.data.portfolio?.profit_cash, "11.11");
+  assert.equal(data.portfolio.data.portfolio?.sma_exit_pending, true);
+  assert.equal(latestUsdSnapshot(data)?.equity, equity);
+  assert.deepEqual(tradingPnl(data), before);
+});
+
+test("new cash fields preserve zero and reject malformed values without losing legacy data", () => {
+  const data = overview(mockResource);
+  assert.equal(data.portfolio.data?.portfolio?.deposit_cash, undefined);
+  const account = data.portfolio.data!;
+  for (const value of ["0", undefined, null, 0, "-1", "1e2", "bad", {}]) {
+    const expected = value === "0" || value === null ? value : undefined;
+    data.portfolio.data = resourceSchemas.portfolio.parse({ ...account, portfolio: { ...account.portfolio,
+      deposit_cash: value, parking_ready_cash: "0", sma_exit_cash: "0", sma_exit_pending: "false" } });
+    assert.equal(data.portfolio.data.portfolio?.deposit_cash, expected);
+    assert.equal(data.portfolio.data.portfolio?.trading_cash, account.portfolio?.trading_cash);
+    const status = resourceSchemas.status.parse({ ...data.status.data, assessment: { funding: {
+      mode: "CASH", deposit_cash: value, parking_cash: value, parking_wait_cash: value, sma_exit_cash: value, withdrawal_cash: "3" } } });
+    const funding = status.assessment!.funding!;
+    assert.equal(funding.withdrawal_cash, "3");
+    for (const amount of [funding.deposit_cash, funding.parking_cash, funding.parking_wait_cash, funding.sma_exit_cash]) {
+      assert.equal(amount, expected);
+    }
+  }
+});
+
+test("extended-hours verification is independent of order readiness, session and historical diagnostics", () => {
+  const data = overview(mockResource);
+  for (const value of [true, false, null, undefined, "true", 0]) {
+    const status = resourceSchemas.status.parse({ ...data.status.data, extended_hours_verified: value,
+      last_worker_error_details: { stage: "qqq_regular_closes", code: "market_history_incomplete" },
+      assessment: { session: "PRE_MARKET", execution_wait_reason: "extended_hours_support_unverified" } });
+    assert.equal(status.extended_hours_verified, typeof value === "boolean" || value === null ? value : undefined);
+    assert.equal(status.orders_enabled, false);
+    assert.equal(assessmentWait(status.assessment)?.detail, "시간외 주문 지원 확인 필요");
+  }
+  for (const [stage, code, message] of [
+    ["qqq_regular_closes", "market_history_incomplete", "QQQ 정규장 종가 확인 · 필요한 정규장 종가 자료 부족"],
+    ["tqqq_regular_close", "daily_close_mismatch", "TQQQ 정규장 종가 확인 · 일봉 조회 간 종가 불일치"],
+  ]) {
+    assert.equal(isKnownWaitReason(stage), false);
+    assert.equal(isKnownWaitReason(code), false);
+    const decision = { status: "error" as const, blocked_by: [], last_error_details: { stage, code } };
+    assert.equal(assessmentWait({ execution_wait_reason: "dependency_unavailable", modules: { decision } })?.detail, message);
+    assert.equal(assessmentWait({ modules: { decision: { ...decision, status: "ready" } } }), null);
+  }
+  assert.equal(assessmentWait({ execution_wait_reason: "external_reconciliation_pending" })?.detail, "외부 거래 및 계좌 잔고 대조 중");
+  assert.equal(assessmentWait({ execution_wait_reason: "order_capacity_unverified" })?.detail, "주문 가능 수량 확인 필요");
+});
+
 test("parking setting accepts only booleans and null without losing the rest of status", () => {
   const status = overview().status.data!;
   assert.equal(status.sgov_parking_enabled, true);

@@ -120,6 +120,131 @@ test("the cycle retains 1.4 until the ledger switches to 1.5, independently of t
   }
 });
 
+test("USD deposits are shown once and never create a trend signal or change cycle progress", async ({ page }) => {
+  await page.route("https://s3.tradingview.com/**", route => route.abort());
+  try {
+    for (const holding of [false, true]) {
+      const scenario = strategyScenario("1.5", "1.5", holding);
+      const { assessment } = scenario.status;
+      const { cycle } = scenario.portfolio.portfolio;
+      const deposit = {
+        ...scenario,
+        status: { ...scenario.status, sgov_parking_enabled: !holding, assessment: { ...assessment,
+          status: "evaluated", requirements: [], trend_reference: { ...assessment.trend_reference, close: "510" },
+          funding: { mode: "CASH", deposit_cash: "70", parking_cash: "70", trading_cash: "80", parking_wait_cash: "10" } } },
+        portfolio: { ...scenario.portfolio, portfolio: { ...scenario.portfolio.portfolio,
+          tqqq: holding ? 97 : 0, trading_cash: "150.25", deposit_cash: holding ? "50.25" : "0", parking_ready_cash: "75",
+          sma_exit_cash: "0", withdrawal_cash: "40", cycle: cycle && { ...cycle, entry_price: "101.125",
+            initial_quantity: 104, remaining: 97, unavailable: ["0.250"], stage_fills: { "0.10": 5, "0.50": 2 } } } },
+        orders: { items: [] },
+      };
+      await writeFile(strategyScenarioFile, JSON.stringify(deposit));
+      await page.goto("/");
+      await expect(page.locator(".reference-context")).toContainText(holding ? "50.25 USD" : "0 USD");
+      await expect(page.locator(".reference-context")).toContainText("신규 추세 신호 없음");
+      await expect(page.locator(".trade-panel")).toHaveCount(0);
+      await expect(page.locator(".summary-card").first().locator("strong")).toHaveText("8,023.76 USD");
+      await page.goto("/strategy");
+      await expect(page.locator(".strategy-guide")).toContainText("새 매수 신호 없이도");
+      await expect(page.locator(".strategy-guide")).toContainText("매도선보다 낮아지면 추가 매수를 멈춥니다");
+      if (holding) {
+        await expect(page.locator(".strategy-panel")).toContainText("101.125 USD");
+        await expect(page.locator(".profit-steps > div").first()).toContainText("완료");
+        await expect(page.locator(".profit-steps > div").nth(1)).toContainText("실행 불가");
+        await expect(page.locator(".profit-steps > div").nth(2)).toContainText("부분 체결");
+      }
+      await page.goto("/portfolio");
+      const trading = page.getByText("TQQQ 매매용 현금", { exact: true }).locator("..");
+      await expect(trading.locator("dd").first()).toHaveText("150.25 USD");
+      await expect(trading).toContainText(holding ? "이 중 추가 입금 잔액 50.25 USD" : "이 중 추가 입금 잔액 0 USD");
+      await expect(page.locator(".portfolio-panel")).not.toContainText(/SGOV 파킹 대상 금액|SGOV 파킹 대기 금액|SMA 매도 후 전환 대상 금액/);
+      await expect(page.getByText("SPYM 출금 대기 자금").locator("..")).toContainText("40 USD");
+      const width = holding ? 320 : 1440;
+      await page.setViewportSize({ width, height: 980 });
+      const cash = page.locator(".portfolio-panel .health-list");
+      expect(await cash.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+      await cash.screenshot({ path: `test-results/deposit-cash-${width}.png` });
+      if (!holding) {
+        await writeFile(strategyScenarioFile, JSON.stringify({ ...deposit, portfolio: scenario.portfolio }));
+        await page.goto("/");
+        await expect(page.locator(".reference-context")).toContainText("추가 입금 잔액 (마지막 평가) 70 USD");
+      }
+    }
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
+});
+
+test("extended hours support, close checks, previous errors and order readiness stay independent", async ({ page }) => {
+  const failure = { stage: "tqqq_regular_close", code: "daily_close_mismatch" };
+  const decision = { status: "error", blocked_by: [], last_error_details: failure };
+  try {
+    for (const [verified, text] of [[true, "검증 완료"], [false, "미검증"], [null, "확인 불가"], [undefined, "확인 불가"]] as const) {
+      const modules = { decision: verified ? decision : { ...decision, status: "ready" } };
+      await writeFile(strategyScenarioFile, JSON.stringify({ status: { mode: "start", extended_hours_verified: verified,
+        live_trading_enabled: true, orders_enabled: false, modules, reason: "module_degraded", last_worker_error_details: failure,
+        assessment: { session: "AFTER_MARKET", modules, execution_wait_reason: verified ? "dependency_unavailable"
+          : verified === false ? "extended_hours_support_unverified" : null } } }));
+      await page.goto("/status");
+      const health = page.locator(".health-list");
+      await expect(page.locator(".engine-strip > .status-badge")).toHaveText("START");
+      await expect(page.locator(".strip-orders .status-badge")).toHaveText("비활성");
+      await expect(page.getByText("시간외 주문 지원", { exact: true }).locator("..").locator(".status-badge")).toHaveText(text);
+      await expect(health).toContainText("애프터마켓");
+      await expect(health).toContainText("일봉 조회 간 종가 불일치");
+      if (verified) {
+        await expect(health).toContainText("종가 확인 중 · 신규 주문 보류");
+        await page.setViewportSize({ width: 320, height: 900 });
+        expect(await health.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        await health.screenshot({ path: "test-results/deposit-status-320.png" });
+      } else {
+        await expect(health).not.toContainText("종가 확인 중 · 신규 주문 보류");
+        if (verified === false) await expect(health).toContainText("시간외 주문 지원 확인 필요");
+      }
+    }
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
+});
+
+test("additional orders retain their reason, session and Friday ET date across the KST boundary", async ({ page }) => {
+  await page.route("https://s3.tradingview.com/**", route => route.abort());
+  const order = { symbol: "TQQQ", side: "BUY", quantity: 7, filled_quantity: 2, reason: "TQQQ_ADD", status: "PARTIALLY_FILLED",
+    order_type: "LIMIT", limit_price: "71.25", session: "AFTER_MARKET", created_at: "2026-12-18T23:30:00Z", strategy_version: "1.5" };
+  try {
+    await writeFile(strategyScenarioFile, JSON.stringify({ orders: { items: [
+      { ...order, id: "add" },
+      { ...order, id: "first", reason: "SMA_BUY", session: "PRE_MARKET", status: "CANCEL_PENDING", created_at: "2026-12-18T13:00:00Z" },
+      { ...order, id: "manual", reason: "EXTERNAL_BUY", session: "REGULAR", status: "FILLED", filled_quantity: 7, created_at: "2026-12-18T15:00:00Z" },
+      { ...order, id: "unknown", reason: "SMA_BUY", status: "UNKNOWN", filled_quantity: 0 },
+    ] } }));
+    await page.goto("/");
+    await expect(page.locator(".trade-panel")).toContainText("TQQQ 추가 매수");
+    await page.goto("/trades");
+    const rows = page.locator(".trade-panel tbody tr");
+    await expect(rows.filter({ hasText: "외부 매수" })).toContainText("정규장");
+    await expect(rows.filter({ hasText: "프리마켓" })).toContainText("취소 요청 중");
+    await expect(page.getByRole("combobox", { name: "주문 사유" })).toHaveCount(0);
+    await page.getByRole("combobox", { name: "상태", exact: true }).selectOption("PARTIALLY_FILLED");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("TQQQ 추가 매수");
+    for (const text of ["2026. 12. 19.", "애프터마켓", "부분 체결", "7 / 2주"]) await expect(rows).toContainText(text);
+    await page.getByRole("combobox", { name: "시간 기준" }).selectOption("America/New_York");
+    await expect(rows).toContainText("2026. 12. 18.");
+    await page.setViewportSize({ width: 320, height: 880 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await rows.getByRole("link").click();
+    await expect(page.locator(".health-list")).toContainText("TQQQ 추가 매수 / 애프터마켓");
+    await expect(page.locator(".health-list")).toContainText("2026. 12. 18. 18:30:00");
+    await page.goto("/trades/first");
+    await expect(page.locator(".notice").first()).toContainText("취소가 확정되기 전");
+    await page.goto("/trades/unknown");
+    await expect(page.locator(".notice").first()).toContainText("같은 주문을 다시 보내지 않습니다");
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
+});
+
 test("Dashboard and Status share the same status fields and space below the strip", async ({ page }) => {
   await page.route("https://s3.tradingview.com/**", route => route.abort());
   for (const path of ["/", "/status"]) {

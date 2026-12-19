@@ -1,5 +1,5 @@
 import type { Overview, Status } from "@/lib/contracts";
-import { time } from "@/lib/format";
+import { label, time } from "@/lib/format";
 import { assessmentWait, diagnosticLabel } from "@/lib/execution-wait";
 import { DataState } from "@/components/data-state";
 import { EnabledBadge, StatusBadge, modeTone, type StatusTone } from "@/components/status-badge";
@@ -7,6 +7,7 @@ import { EnabledBadge, StatusBadge, modeTone, type StatusTone } from "@/componen
 export function HealthPanel({ data }: { data: Overview }) {
   const status = data.status.data;
   const wait = assessmentWait(status?.assessment);
+  const verified = status?.extended_hours_verified;
   function state(value: boolean | undefined) { return <StatusBadge tone={value == null ? "neutral" : value ? "healthy" : "error"}>{value == null ? "확인 불가" : value ? "정상" : "준비되지 않음"}</StatusBadge>; }
   function error(value: string | null | undefined) { return <span className={value ? "health-error" : "muted"}>{diagnosticLabel(value) ?? (status ? "없음" : "확인 불가")}</span>; }
   function diagnostic(value: Status["last_error_details"]) {
@@ -36,14 +37,17 @@ export function HealthPanel({ data }: { data: Overview }) {
     ["실행 모드", <StatusBadge tone={modeTone(status?.mode)}>{status?.mode ?? "확인 불가"}</StatusBadge>, modeHelp[status?.mode ?? ""] ?? "실행 모드 확인 불가"],
     ["실거래 설정", <EnabledBadge value={status?.live_trading_enabled} />, "신규 주문 가능 여부는 아래 항목에서 확인"],
     ["신규 주문 가능 여부", <EnabledBadge value={status?.orders_enabled} />, diagnosticLabel(status?.reason) ?? "확인 불가"],
+    ["시간외 주문 지원", <StatusBadge tone={verified == null ? "neutral" : verified ? "healthy" : "paused"}>{verified == null ? "확인 불가" : verified ? "검증 완료" : "미검증"}</StatusBadge>, "세션별 주문 허용 여부와 실제 접수 여부는 별도 확인"],
+    ["마지막 평가 당시 세션", label(status?.assessment?.session), "엔진이 마지막으로 평가한 미국 시장 상태"],
     ["SGOV 파킹 설정", <EnabledBadge value={status?.sgov_parking_enabled} />, "실행 상태는 아래 ‘모듈별 현재 상태’에서 확인"],
     ["마지막 엔진 점검", time(status?.last_check_at), "한국 시간 (KST)"],
     ["마지막 전략 평가", time(status?.last_evaluation_at), "한국 시간 (KST)"],
     ["마지막 오류", error(status?.last_error), diagnostic(status?.last_error_details)],
     ["거래 시작 시 마지막 오류", error(status?.last_start_error), diagnostic(status?.last_start_error_details)],
-    ["마지막 거래 루프 오류", <span className={status?.last_worker_error_details ? "health-error" : "muted"}>{diagnostic(status?.last_worker_error_details)}</span>, "복구 후에도 마지막 실패를 보존할 수 있음"],
+    ["마지막 거래 루프 오류", <span className="muted">{diagnostic(status?.last_worker_error_details)}</span>, "복구 후에도 기록이 남을 수 있음 · 현재 상태는 아래 모듈별로 확인"],
   ];
   if (wait) rows.push([wait.title, wait.detail, time(status?.last_evaluation_at)]);
+  else rows.push(["마지막 평가의 주문 보류 사유", status?.assessment?.execution_wait_reason === null ? "없음" : "미제공", time(status?.last_evaluation_at)]);
   return <section className="panel health-panel"><div className="panel-heading"><div><p className="eyebrow">ENGINE HEALTH</p><h2>연결 상태와 실행 상태</h2></div><span className="badge">조회 전용</span></div>
     <p className="notice">‘읽기 API 준비’는 조회에 필요한 토큰과 데이터베이스 점검 결과입니다. 주문이 보류된 경우 ‘신규 주문 가능 여부’와 모듈별 상태를 함께 확인하세요.</p>
     <dl className="health-list">{rows.map(([name, value, source]) => <div key={name}><dt>{name}</dt><dd>{value}</dd><dd className="muted">{source}</dd></div>)}</dl>

@@ -1,10 +1,10 @@
 import Link from "next/link";
 
 const stages = [
-  { title: "시세와 계좌 확인", detail: "미국 거래 일정과 QQQ 확정 종가를 확인하고, 기존 주문과 보유 수량을 메리츠 계좌와 대조합니다." },
+  { title: "시세와 계좌 확인", detail: "미국 거래 일정과 정규장 종가를 확인하고, 메리츠 계좌의 주문·보유 수량·달러 잔고를 장부와 대조합니다." },
   { title: "전략 판단", detail: "QQQ 종가를 SMA200 매매 기준선과 비교합니다. 정규장에는 TQQQ 가격으로 분할 익절 조건도 확인합니다.",
     branch: "TQQQ 미보유 · 매수 신호 없음 → SGOV 파킹 조건 확인" },
-  { title: "주문 전송", detail: "실행 모드, 거래 세션, 주문 가능 금액과 수량을 확인합니다. 주문 내용을 장부에 먼저 기록한 뒤 메리츠증권으로 전송합니다." },
+  { title: "주문 전송", detail: "거래 세션과 주문 가능 금액·수량을 확인하고 장부에 기록한 뒤 주문합니다. 프리마켓과 애프터마켓에는 지정가만 사용합니다." },
   { title: "체결과 장부 반영", detail: "확인된 개별 체결마다 보유 수량과 현금 장부를 갱신합니다. TQQQ 분할 익절로 회수한 원금은 SPYM 예산에 반영합니다." },
 ];
 
@@ -39,9 +39,12 @@ export function EngineGuide() {
       <section className="panel" aria-labelledby="engine-order-title">
         <div className="panel-heading"><h2 id="engine-order-title">주문이 보이지 않을 때</h2></div>
         <dl className="engine-checks">
-          <div><dt>파킹을 켜도 SGOV를 사지 않는 이유는?</dt><dd>‘활성’은 파킹 설정을 켰다는 뜻입니다. 엔진은 신규 주문이 가능하고 TQQQ 보유분과 매수 신호가 모두 없을 때 파킹 조건을 확인합니다. 새로 입금한 달러는 입금일 다음 미국 거래일부터 5거래일이 지나야 파킹에 쓸 수 있습니다. <Link className="text-link" href="/strategy">파킹 조건 보기 ↗</Link></dd></div>
+          <div><dt>달러가 늘어나면 언제 매수하나요?</dt><dd>기존 주문과 잔고를 대조한 뒤 달러 순증가분을 반영합니다. TQQQ를 보유 중이고 QQQ 종가가 매도선 이상이면 추가 매수합니다. 미보유 시에는 매수선을 넘었는지 확인합니다. 수수료까지 포함해 1주를 살 수 있어야 합니다.</dd></div>
+          <div><dt>파킹을 켜도 SGOV를 사지 않는 이유는?</dt><dd>TQQQ 보유분과 매수 신호가 모두 없을 때 호가와 잔량을 확인합니다. 추가 입금액은 첫 주문 가능한 정규장부터, 시간외에는 SMA 전량 매도 대금만 파킹할 수 있습니다. <Link className="text-link" href="/strategy">파킹 조건 보기 ↗</Link></dd></div>
+          <div><dt>종가가 서로 다르면 어떻게 되나요?</dt><dd>장 마감 직후 메리츠 일봉의 기간 조회와 최근 40개 조회를 대조합니다. QQQ나 TQQQ 종가를 확인하지 못하면 신규 주문을 보류하고 기존 주문 관리와 체결 확인은 계속합니다. 다음 평가에서 다시 확인해 <code>start</code> 상태로 조건을 충족하면 자동으로 주문을 재개합니다.</dd></div>
+          <div><dt>시간외 주문이 일부만 체결되면요?</dt><dd>취소 요청을 접수한 뒤에도 체결될 수 있습니다. 주문 종료나 취소 완료를 확인한 뒤 신호가 유효하면 다음 세션에 남은 수량만 주문합니다. 정규장 시장가 매수는 개장 60초 뒤부터, 매도는 개장 직후부터 가능합니다.</dd></div>
           <div><dt>SGOV 보유 중 TQQQ 매수 신호가 나오면 어떻게 되나요?</dt><dd>엔진이 낸 SGOV 매수 주문에 미체결 수량이 있으면 취소 결과와 추가 체결분을 먼저 확인합니다. 이후 파킹한 수량만 지정가로 매도하고, 매도 대금이 USD 잔고와 주문 가능 금액에 반영되면 TQQQ 매수 신호를 다시 확인합니다. 호가나 체결 확인이 늦어지면 <Link className="text-link" href="/status">Status</Link>에서 SGOV 파킹 모듈을 확인하세요.</dd></div>
-          <div><dt>기준선이 보이는데 주문은 왜 없나요?</dt><dd>엔진을 처음 시작하면 <code>pause</code> 상태에서 시세를 관찰합니다. <code>start</code>에서도 기존 주문을 확인하는 동안에는 기준선만 갱신할 수 있습니다. 마지막 평가의 보류 사유와 주문 활성화 여부는 <Link className="text-link" href="/status">Status</Link>에서 확인합니다.</dd></div>
+          <div><dt>기준선이 보이는데 주문은 왜 없나요?</dt><dd>엔진은 <code>pause</code>에서 시세를 관찰합니다. <code>start</code>에서도 시세 확인이나 기존 주문 처리에 문제가 생기면 해당 모듈에 의존하는 작업이 보류됩니다. <Link className="text-link" href="/status">Status</Link>에서 현재 모듈 상태와 마지막 평가의 보류 사유를 확인하세요.</dd></div>
           <div><dt>주문 전송 중 연결이 끊기면 어떻게 되나요?</dt><dd>접수 여부가 불분명하면 엔진은 주문을 미확정(<code>UNKNOWN</code>)으로 남깁니다. 같은 주문의 재전송을 보류하고 증권사 기록과 대조합니다. 확인된 주문과 개별 체결은 <Link className="text-link" href="/trades">Trades</Link>에서 볼 수 있습니다.</dd></div>
         </dl>
       </section>

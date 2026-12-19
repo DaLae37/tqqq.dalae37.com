@@ -30,7 +30,7 @@ export const stateLabels: Record<string, string> = {
   CANCELLED: "취소 완료", UNKNOWN: "미확정", REJECTED: "주문 거절", REVIEW_REQUIRED: "검토 필요",
   ORDER_PENDING: "체결 대기", PENDING: "주문 대기", READY: "준비",
   REGULAR: "정규장", PRE_MARKET: "프리마켓", AFTER_MARKET: "애프터마켓", CLOSED: "휴장 / 장 종료",
-  STOP_LOSS: "손절", SMA_BUY: "SMA 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
+  STOP_LOSS: "손절", SMA_BUY: "SMA 매수", TQQQ_ADD: "TQQQ 추가 매수", SMA_SELL: "SMA 전량 매도", TAKE_PROFIT: "분할 익절", SPYM_BUY: "SPYM 적립",
   SPYM_ACCUMULATE: "SPYM 적립", EXTERNAL_BUY: "외부 매수", EXTERNAL_SELL: "외부 매도",
   SGOV_BUY: "SGOV 파킹 매수", SGOV_SELL: "SGOV 파킹 매도",
   ORDER_CREATED: "주문 기록 생성", ORDER_SUBMITTED: "주문 전송 시도", ORDER_ACCEPTED: "증권사 주문 접수",

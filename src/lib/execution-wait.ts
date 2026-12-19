@@ -4,7 +4,8 @@ const reasonLabels = {
   order_recovery_required: "기존 주문의 전송 여부 확인 필요",
   order_unresolved: "기존 주문의 접수·체결 여부 확인 중",
   cancellation_pending: "기존 주문의 취소 결과 확인 중",
-  external_reconciliation_pending: "외부 체결 내역과 계좌 잔고 대조 중",
+  external_reconciliation_pending: "외부 거래 및 계좌 잔고 대조 중",
+  extended_hours_support_unverified: "시간외 주문 지원 확인 필요",
   spym_increase_unverified: "SPYM 보유 수량 증가분 확인 필요",
   sgov_attempt_limit: "오늘 같은 방향의 SGOV 주문 한도 3회 도달",
   sgov_balance_pending: "SGOV 수량과 USD 잔고·주문 가능 금액 확인 대기",
@@ -38,6 +39,10 @@ export function isKnownWaitReason(value: string): value is keyof typeof reasonLa
 }
 
 const diagnostics: Record<string, string> = {
+  qqq_regular_closes: "QQQ 정규장 종가 확인",
+  tqqq_regular_close: "TQQQ 정규장 종가 확인",
+  market_history_incomplete: "필요한 정규장 종가 자료 부족",
+  daily_close_mismatch: "일봉 조회 간 종가 불일치",
   sgov_orderbook: "SGOV 매수·매도 호가 조회",
   sgov_parking: "SGOV 파킹 주문 처리",
   startup_pause: "엔진 기동 후 관찰 중",
@@ -73,6 +78,13 @@ export function sgovCashWait(side: "BUY" | "SELL" | null | undefined) {
 
 export function assessmentWait(assessment: Status["assessment"], compact = false) {
   const reason = assessment?.execution_wait_reason;
+  const decision = assessment?.modules?.decision;
+  const details = decision?.last_error_details;
+  if (decision?.status === "error" && (details?.code === "market_history_incomplete" || details?.code === "daily_close_mismatch")) {
+    const stage = details.stage === "qqq_regular_closes" || details.stage === "tqqq_regular_close" ? diagnostics[details.stage] : null;
+    const other = reason && reason !== "dependency_unavailable" && isKnownWaitReason(reason) ? reasonLabels[reason] : null;
+    return { title: "마지막 평가에서 종가 확인 중 · 신규 주문 보류", detail: [stage, diagnostics[details.code], other].filter(Boolean).join(" · ") };
+  }
   if (reason && isKnownWaitReason(reason)) {
     if (compact && reason.startsWith("sgov_")) return { title: "주문 보류", detail: "보류 사유 확인", href: "/status" };
     return { title: "마지막 평가의 주문 보류 사유", detail: reasonLabels[reason] };

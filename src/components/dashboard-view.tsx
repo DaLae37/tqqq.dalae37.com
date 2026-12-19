@@ -69,13 +69,14 @@ export async function DashboardView({ segments }: { segments: string[] }) {
               ["주문 유형", label(order.order_type)], ...(order.limit_price == null ? [] : [["지정가", money(order.limit_price)]]),
               ["주문 / 체결 수량", `${order.quantity ?? "미제공"} / ${order.filled_quantity}주`], ...(order.filled_quantity > 0 ? [["평균 체결 단가", money(order.actual_price)]] : []),
               ["주문 생성 / 최종 변경 (KST)", `${time(order.created_at)} / ${time(order.updated_at)}`], ["전략 버전", order.strategy_version ?? "미제공"],
+              ["주문 생성 (미국 동부)", time(order.created_at, "America/New_York")],
               ...(order.parent_id && order.parent_id !== (signalKey ?? signal?.id) ? [[parentOrder ? "상위 주문" : "상위 기록",
                 parentOrder ? `${parentOrder.id} / ${label(parentOrder.reason)} / ${label(parentOrder.status)}` : order.parent_id]] : []),
               ["연결 신호", signal ? `${signal.id} / ${label(signal.reason)}` : signalKey ?? "확인되지 않음"],
               ["신호 상태", signalsResult?.error ? "신호 조회 실패" : !signal && signalsResult?.truncated ? "최근 신호 2,000건에서 찾을 수 없음" : label(signal?.status)],
               ...(order.source_day && order.signal_price ? [["신호 거래일 / 신호 가격", `${order.source_day} (미국) / ${money(order.signal_price)}${order.signal_symbol ? ` (${order.signal_symbol})` : ""}`]] : []),
             ].map(([name, value]) => <div key={name}><dt>{name}</dt><dd className="mono">{value}</dd></div>)}</dl>
-            {order.status === "UNKNOWN" && <p className="notice">증권사에서 이 주문을 접수하거나 체결했는지 아직 확인되지 않았습니다.</p>}
+            {order.status === "UNKNOWN" && <p className="notice">증권사에서 이 주문을 접수하거나 체결했는지 아직 확인되지 않았습니다. 확인 전에는 같은 주문을 다시 보내지 않습니다.</p>}
             {order.status === "CANCEL_PENDING" && <p className="notice">취소 결과를 기다리고 있습니다. 취소가 확정되기 전까지는 주문이 체결될 수 있습니다.</p>}
             {signal?.status === "REVIEW_REQUIRED" && <p className="notice">이 신호는 검토가 필요해 엔진이 주문 재전송을 보류했습니다.</p>}
           </section>

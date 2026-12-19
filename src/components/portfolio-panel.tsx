@@ -46,7 +46,9 @@ export function PortfolioPanel({ data }: { data: Overview }) {
     </section>
     <section className="panel"><div className="panel-heading"><div><p className="eyebrow">CASH & ALLOCATION</p><h2>자금별 잔액</h2></div><span className="badge">{funding?.mode ?? snapshot?.funding_mode ?? "모드 미제공"}</span></div>
       <dl className="health-list">{[
-        ["TQQQ 매매용 현금", money(portfolio?.trading_cash), "TQQQ 매매에 배정한 금액"], ["익절 수익금 잔액", money(portfolio?.profit_cash), "익절 수익 중 현금으로 남은 금액"],
+        ["TQQQ 매매용 현금", portfolioError ?? money(portfolio?.trading_cash), portfolio?.deposit_cash == null
+          ? "TQQQ 매매에 배정한 금액" : `이 중 추가 입금 잔액 ${money(portfolio.deposit_cash)}`],
+        ["익절 수익금 잔액", money(portfolio?.profit_cash), "익절 수익 중 현금으로 남은 금액"],
         ["SPYM 출금 대기 자금", portfolioError ?? money(portfolio?.withdrawal_cash), "SPYM 직접 매도 후 남겨 둔 순매도 대금"],
         ["실제 예수금", money(snapshot?.settled_cash), snapshot?.at ? `계좌 확인 ${time(snapshot.at)} KST` : "계좌 확인 시각 미제공"],
         ["추정 예수금", money(snapshot?.cash), "실제 예수금과 합산하지 않음"], ["주문 가능 한도", money(funding?.orderable), "마지막 전략 평가 기준 · 현금 자산과 합산하지 않음"],

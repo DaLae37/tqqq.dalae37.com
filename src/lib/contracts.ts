@@ -4,6 +4,7 @@ import { isKnownWaitReason } from "./execution-wait.ts";
 const text = z.string().max(500);
 const decimal = z.string().max(80).regex(/^-?\d+(?:\.\d+)?$/);
 const maybeDecimal = decimal.nullish();
+const allocation = decimal.refine(value => !value.startsWith("-")).nullish().catch(undefined);
 const maybeText = text.nullish();
 const integer = z.number().int().nonnegative();
 const timestamp = z.string().max(80).refine((value) => /(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)), "timezone required");
@@ -49,7 +50,7 @@ export const statusSchema = z.object({
   consecutive_api_failures: integer.max(3).optional(), modules,
   strategy_version: text, live_trading_enabled: z.boolean(), execution_adapter_available: z.boolean().optional(),
   live_profile_configured: z.boolean().optional(), migration_in_progress: z.boolean().optional(),
-  extended_hours_verified: z.boolean().optional(), last_error: maybeText, last_start_error: maybeText,
+  extended_hours_verified: z.boolean().nullish().catch(undefined), last_error: maybeText, last_start_error: maybeText,
   last_error_details: diagnostic, last_start_error_details: diagnostic, last_worker_error_details: diagnostic,
   health_error_details: dependencyDiagnostics, last_health_error_details: dependencyDiagnostics,
   holdings_valuation: z.object({
@@ -64,15 +65,17 @@ export const statusSchema = z.object({
     observed_at: timestamp,
   }).nullish().catch(undefined),
   assessment: z.object({
-    status: maybeText, session: maybeText, requirements: z.array(text).optional(),
+    status: maybeText, session: z.enum(["PRE_MARKET", "REGULAR", "AFTER_MARKET", "CLOSED"]).nullish().catch(undefined),
+    requirements: z.array(text).optional(),
     trend: signal.nullish(), take_profit: signal.nullish(), close_count: integer.optional(),
     signals_persisted: z.boolean().optional(),
     execution_wait_reason: text.refine(isKnownWaitReason).nullish().catch(undefined),
     trend_reference: trendReferenceSchema.nullish(), modules,
     trend_buffer: z.object({ buy: decimal, sell: decimal, steps: integer, expires_at: timestamp.nullish() }).optional(),
     funding: z.object({ mode: maybeText, cash: maybeDecimal, settled_cash: maybeDecimal, orderable: maybeDecimal,
-      trading_cash: maybeDecimal, protected_cash: maybeDecimal, funding_debit: maybeDecimal,
-      withdrawal_cash: maybeDecimal.catch(undefined), parked_sgov: integer.optional().catch(undefined) }).optional(),
+      trading_cash: allocation, deposit_cash: allocation, parking_cash: allocation, parking_wait_cash: allocation,
+      sma_exit_cash: allocation, protected_cash: maybeDecimal, funding_debit: maybeDecimal,
+      withdrawal_cash: maybeDecimal.catch(undefined), parked_sgov: integer.optional().catch(undefined) }).nullish().catch(undefined),
   }).nullish(),
 });
 
@@ -100,6 +103,8 @@ export const portfolioSchema = z.object({
   realized_pnl: realizedPnlSchema.nullish().catch(null),
   portfolio: z.object({
     tqqq: integer, spym: integer, trading_cash: decimal, profit_cash: decimal,
+    deposit_cash: allocation, parking_ready_cash: allocation, sma_exit_cash: allocation,
+    sma_exit_pending: z.boolean().nullish().catch(undefined),
     sgov: integer.optional().catch(undefined), parked_sgov: integer.optional().catch(undefined),
     sgov_cash_pending: z.enum(["BUY", "SELL"]).nullish().catch(undefined), withdrawal_cash: maybeDecimal.catch(undefined),
     funding_debit: decimal.optional(), integrated_orderable: maybeDecimal,
@@ -110,7 +115,7 @@ export const portfolioSchema = z.object({
   daily_snapshots: z.record(z.string(), snapshotSchema).optional(),
 });
 
-const tradeReason = z.enum(["SMA_BUY", "SMA_SELL", "TAKE_PROFIT", "SPYM_BUY", "SPYM_ACCUMULATE",
+const tradeReason = z.enum(["SMA_BUY", "TQQQ_ADD", "SMA_SELL", "TAKE_PROFIT", "SPYM_BUY", "SPYM_ACCUMULATE",
   "SGOV_BUY", "SGOV_SELL", "EXTERNAL_BUY", "EXTERNAL_SELL", "STOP_LOSS"]);
 export const tradeSchema = z.object({
   id: text, parent_id: maybeText, symbol: text, reason: tradeReason.nullish().catch(undefined), side: maybeText,

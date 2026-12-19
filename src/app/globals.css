@@ -114,6 +114,7 @@ input[type=checkbox] { accent-color: var(--accent); }
 .strip-time time { font-weight: 500; }
 .health-panel .health-list > div > dd:first-of-type { color: var(--text); font-weight: 600; }
 .health-panel .health-list dt { color: var(--muted); }
+.health-list dd { word-break: keep-all; }
 .module-diagnostic { min-width: 12rem; max-width: 26rem; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .health-error { color: var(--danger); font-weight: 700; overflow-wrap: anywhere; }
 .health-panel .health-list > div > dd:first-of-type .muted { color: var(--muted); font-weight: 400; }
@@ -240,6 +241,7 @@ td strong { font-weight: 600; }.numeric { text-align: right; }.mono { font-varia
 .cc-license-icons { display: inline-flex; align-items: center; gap: .125rem; }
 .cc-license-icons img { display: block; width: .875rem; height: .875rem; }
 .reference-intro { margin: 0 0 1.25rem; color: var(--text); font-size: .875rem; line-height: 1.85; }
+.reference-intro, .strategy-reference .notice, .reference-context span { word-break: keep-all; overflow-wrap: anywhere; }
 .reference-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin: 0; }
 .reference-grid > div { min-width: 0; padding: 1rem; border: 1px solid var(--line); border-radius: .5rem; }
 .reference-grid dt { font-size: .8125rem; font-weight: 500; }
@@ -253,7 +255,7 @@ td strong { font-weight: 600; }.numeric { text-align: right; }.mono { font-varia
 .reference-sell dt { color: var(--trade-sell); font-weight: 700; }
 .reference-buy .reference-condition, .reference-sell .reference-condition { color: inherit; }
 .reference-context { display: flex; flex-wrap: wrap; gap: .75rem 2rem; margin-top: 1rem; padding: .875rem 1rem; border-radius: .5rem; background: var(--content-bg); color: var(--muted); font-size: .8125rem; }
-.reference-context strong { margin-left: .5rem; color: var(--text); font-weight: 600; }
+.reference-context strong { display: inline-block; max-width: 100%; margin-left: .5rem; color: var(--text); font-weight: 600; }
 .strategy-reference .panel-heading h2, .strategy-guide .panel-heading h2, .strategy-panel .panel-heading h2 { font-size: 1.125rem; word-break: keep-all; text-wrap: pretty; }
 .strategy-reference .text-link { font-size: .8125rem; font-weight: 600; color: var(--accent); }
 .strategy-reference .footnote, .strategy-panel .footnote, .strategy-guide p.footnote { color: var(--muted); font-size: .75rem; line-height: 1.85; }

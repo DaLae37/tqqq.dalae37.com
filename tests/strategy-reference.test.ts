@@ -25,6 +25,23 @@ function scenario(...args: Parameters<typeof strategyScenario>) {
   return data;
 }
 
+test("a USD deposit never overrides an engine exit or turns a missing session into a trade", () => {
+  const data = scenario("1.5", "1.5", true);
+  const status = data.status.data!;
+  const assessment = status.assessment!;
+  const reference = assessment.trend_reference!;
+  const updated = resourceSchemas.status.parse({ ...status, assessment: { ...assessment,
+    session: "unknown-session", funding: { deposit_cash: "150", trading_cash: "400" },
+    trend_reference: { ...reference, close: "490" },
+    trend: { reason: "SMA_SELL", symbol: "TQQQ", signal_symbol: "QQQ", side: "SELL",
+      strategy_version: "1.5", source_day: reference.source_day, signal_price: "490" },
+    execution_wait_reason: "cancellation_pending" } });
+  assert.equal(updated.assessment?.session, undefined);
+  assert.equal(updated.assessment?.funding?.deposit_cash, "150");
+  assert.equal(trendSignalLabel(updated.assessment), "SMA 전량 매도");
+  assert.equal(assessmentWait(updated.assessment)?.detail, "기존 주문의 취소 결과 확인 중");
+});
+
 test("the loaded settings can change before the cycle and ledger switch versions", () => {
   for (const [loaded, ledger] of [["1.4", "1.4"], ["1.5", "1.4"], ["1.5", "1.5"]] as const) {
     for (const holding of [true, false]) {

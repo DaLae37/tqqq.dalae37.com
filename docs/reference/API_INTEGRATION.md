@@ -47,6 +47,8 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 | 필드 | 화면 처리 |
 |---|---|
 | `mode`, `orders_enabled` | 각각 현재 실행 모드와 주문 활성화를 표시한다. `start`에서도 일부 모듈이 차단될 수 있다. |
+| `extended_hours_verified` | 최상위 값이 `true`면 검증 완료, `false`면 미검증, null·누락·타입 오류는 확인 불가다. 시간외 지원 여부로 주문 허용·접수나 세션별 설정을 추정하지 않는다. |
+| `assessment.session` | 마지막 평가 당시 미국 시장의 거래 세션이다. 웹 서버의 시각으로 세션을 계산하지 않는다. |
 | `assessment.execution_wait_reason` | 마지막 평가의 주문 보류 사유. 허용된 엔진 코드만 한국어로 표시한다. 필드가 없는 구버전은 그대로 조회한다. |
 | `assessment.status`, `assessment.requirements` | `setup_required` 관찰에서 확인할 항목을 제공하면 알려진 코드만 표시한다. 주문 대기의 원인을 다른 상태에서 추정하지 않는다. |
 | `assessment.signals_persisted` | 보류 사유와 검증된 기준선이 있고 값이 `false`면 해당 평가의 참고 기준선임을 표시한다. `true`만으로 신호 수·주문 접수·체결 여부를 판정하지 않는다. |
@@ -54,7 +56,10 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 | `health`, `api_health_checked_at`, `api_health_checked`, `consecutive_api_failures` | 거래 DB·스키마·메리츠 연결 및 메리츠 실제 점검 시각·여부·연속 실패 횟수. 첫 점검 전·점검 생략과 실패를 구분한다. |
 | `last_check_at`, `last_evaluation_at` | 마지막 엔진 점검 후 120초가 지나면 상단에 ‘마지막 점검 후 2분 경과’를 표시한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
 
-모듈은 `idle`, `ready`, `blocked`, `error` 상태를 갖는다. Status에서 `reason`, `blocked_by`, 마지막 점검·성공 시각과 허용된 진단을 확인한다. `health_error_details`는 거래 연결 오류, `last_worker_error_details`는 거래 루프 오류다. `/health/ready`는 읽기 API의 토큰·조회 DB·스키마 점검 결과다. 이 요청의 성공 여부로 다른 조회를 차단하지 않는다.
+모듈은 `idle`, `ready`, `blocked`, `error` 상태를 갖는다. Status에서 `reason`, `blocked_by`, 마지막 점검·성공 시각과 진단을 확인한다. `health_error_details`는 거래 연결 오류다. `last_worker_error_details`는 마지막 실패 기록으로만 표시한다. `/health/ready`는 읽기 API의 토큰·조회 DB·스키마 점검 결과다. 이 요청의 성공 여부로 다른 조회를 차단하지 않는다.
+
+- `execution_wait_reason`의 `extended_hours_support_unverified`, `external_reconciliation_pending`, `order_capacity_unverified`는 각각 시간외 지원 확인, 외부 거래와 계좌 잔고 대조, 주문 가능 수량 확인 대기다.
+- `assessment.modules.decision`이 `error`일 때 해당 모듈의 `last_error_details`로 종가 확인 보류를 설명한다. `stage`는 확인 단계(`qqq_regular_closes`, `tqqq_regular_close`), `code`는 자료 부족(`market_history_incomplete`) 또는 종가 불일치(`daily_close_mismatch`)다. 이 진단으로 엔진 모드나 주문 활성화 값을 바꾸지 않는다.
 
 ## SMA200 판단 근거
 
@@ -80,7 +85,7 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 | 값 | 출처 및 표시 기준 |
 |---|---|
 | 총 평가자산·예수금 | `daily_snapshots`에서 관측 시각 `at`이 있는 최신 항목을 고른다. `currency=USD`인 경우에만 표시하며 오래된 USD 관측으로 대체하지 않는다. |
-| TQQQ 사이클 기준 단가 | `portfolio.cycle.entry_price`. 외부 추가 매수가 편입되면 남은 보유 수량과 추가 체결로 갱신된 기준 단가를 그대로 읽는다. |
+| TQQQ 사이클 기준 단가 | `portfolio.cycle.entry_price`. 자동·외부 추가 매수 후에도 엔진이 갱신한 기준 단가와 `remaining`, `completed`, `unavailable`, `stage_fills`를 그대로 읽는다. |
 | SPYM 입고 확인 | `portfolio.spym_transfer_confirmed_at`은 엔진이 마지막으로 입고를 확인해 장부에 반영한 시각이다. KST로 표시하고, 누락·null이면 시각을 생략한다. 입고 영수증과 내부 식별자는 공개 스키마에서 제외한다. |
 | SPYM 적립 예산 | `portfolio.spym_lots`의 배정 잔액 합계. 사용 가능일 `available_day` 전 금액도 포함하므로 현재 매수 가능액과 구분한다. |
 | 평가손익 | `holdings_valuation`과 장부의 TQQQ·SPYM·SGOV 수량을 대조한 뒤 각 `unrealized_pnl_usd`를 한 번씩 합산한다. 수량이 0으로 확인되면 평가금액과 손익은 0이다. 수량이 다르거나 보유분의 손익이 없으면 합계는 평가 대기다. |
@@ -91,6 +96,14 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 | 총 매매손익 | 평가손익과 실현손익의 USD 합계. 두 값이 모두 확인되고 `holdings_valuation.observed_at`과 `realized_pnl.as_of`가 일치할 때만 계산한다. 계좌 평가액에 더하지 않는다. |
 | 이전 엔진의 연도별 실현손익 | `annual-pnl.items[].verified_broker_pnl_krw`와 미확정 건수 `pending_count`를 Portfolio의 별도 표에 표시한다. USD 카드에는 사용하지 않는다. |
 | 자금별 잔액 | 기준·추정 예수금, 주문 가능 한도, `funding_debit`은 별개로 표시한다. SPYM 평균 매입 단가는 상태 응답의 `spym_holding.quantity`가 장부 수량과 일치하면 `average_price_usd`와 `observed_at`을 표시한다. 종목별 평가손익, RP·출금 가능액은 추정하지 않는다. |
+
+## TQQQ 매매용 현금과 파킹
+
+Dashboard는 `portfolio.deposit_cash`를 표시한다. 장부에 값이 없고 `assessment.funding.deposit_cash`가 있으면 마지막 평가 기준임을 표시한다. Portfolio에서는 장부의 `trading_cash`에 포함된 `deposit_cash`만 같은 줄에 표시한다. 두 시점의 잔액을 합치지 않는다.
+
+- 엔진의 파킹 대상 금액은 `parking_ready_cash + sma_exit_cash + deposit_cash`다. 마지막 평가의 `assessment.funding.parking_cash + parking_wait_cash`는 해당 평가의 `trading_cash`와 같다. 웹은 세부 금액을 다시 계산하거나 평가자산에 더하지 않는다.
+- 선택 금액은 음수가 아닌 십진 문자열만 받는다. 실제 0은 0 USD로 표시한다. 누락·null·형식 오류는 Dashboard에서 미제공으로 처리하고 Portfolio에서는 보조 문구를 생략한다.
+- 날짜별 대기 내역 `parking_wait_by_day`, 입금 구분 번호 `deposit_sequence`, 미대사 체결 대금 `pending_buy_debit`은 공개 응답에서 제외한다. `profit_cash`와 `withdrawal_cash`는 기존 장부 값을 표시한다.
 
 ## 달러 실현손익 연동
 
@@ -126,6 +139,8 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 
 ## 주문과 체결
 
+- **TQQQ 추가 매수**. `TQQQ_ADD`는 추가 입금 잔액을 사용한 자동 매수다. `SMA_BUY`, `EXTERNAL_BUY`와 구분하며 기존 `cycle_id`를 유지한다. Dashboard 최근 주문과 Trades의 목록·상세에 표시한다.
+- **시간외 주문**. `session`과 `order_type`은 주문별로 표시한다. 주문 생성 시각은 `created_at`을 한국과 미국 동부 시간으로 변환한다. `source_day`는 신호 거래일이다. 취소 요청이나 미확정 상태로 잔량 주문을 추정하지 않는다.
 - **주문과 신호**. 주문 `REJECTED`와 연결 신호 `REVIEW_REQUIRED`를 별도로 표시한다. 주문의 `signal_key`를 우선하고 재시도 건의 `parent_id`는 앞선 주문일 수 있다. 조회한 신호의 상태가 확인될 때만 검토 필요로 표시한다.
 - **주문 식별자**. 상세 URL의 ID를 먼저 정확히 일치하는 주문과 비교하고, 없을 때만 URL 인코딩을 한 번 해석한다. 외부 주문 ID의 `:`와 `%3A`를 지원한다.
 - **체결**. `FILL`은 `trade_id`·`broker_execution_id`로 중복을 제거하고 개별 `fill_quantity`를 사용한다. 누적 체결량을 다시 합산하지 않는다. 거래 시각은 Asia/Seoul 또는 America/New_York로 표시한다. 기간 필터는 선택 시간대의 주문 생성일 기준이다.
