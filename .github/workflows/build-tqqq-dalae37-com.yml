@@ -146,7 +146,7 @@ jobs:
           DIGEST_FILE: ${{ runner.temp }}/digests/${{ matrix.arch }}.digest
         run: |
           if [[ ! "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "Unexpected image digest: $DIGEST" >&2
+            echo "Unexpected image digest" >&2
             exit 1
           fi
           mkdir -p "${{ runner.temp }}/digests"
@@ -240,7 +240,7 @@ jobs:
 
             digest="$(tr -d '\r\n' < "$digest_file")"
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-              echo "Unexpected digest for $arch: $digest" >&2
+              echo "Unexpected digest for $arch" >&2
               exit 1
             fi
             sources+=("$IMAGE@$digest")
@@ -253,7 +253,7 @@ jobs:
 
           manifest_digest="$(jq -r '."containerimage.descriptor".digest // empty' "$MANIFEST_METADATA")"
           if [[ ! "$manifest_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "Unexpected manifest digest: $manifest_digest" >&2
+            echo "Unexpected manifest digest" >&2
             exit 1
           fi
           printf 'digest=%s\n' "$manifest_digest" >> "$GITHUB_OUTPUT"
@@ -283,7 +283,7 @@ jobs:
 
       - name: Export ECS deployment image
         id: deployment
-        if: github.ref == 'refs/heads/main' && github.event.deleted != true
+        if: github.ref == 'refs/heads/main' && github.event.deleted != true && vars.ECS_DEPLOY_ENABLED == 'true'
         env:
           IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           DIGEST: ${{ steps.manifest.outputs.digest }}
@@ -305,19 +305,16 @@ jobs:
 
   deploy:
     name: Deploy dashboard to ECS (${{ needs.merge.outputs.deployment_version }})
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.merge.result == 'success' && needs.merge.outputs.deployment_image != ''
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.merge.result == 'success' && needs.merge.outputs.deployment_image != '' && vars.ECS_DEPLOY_ENABLED == 'true'
     needs: merge
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     concurrency:
-      group: ecs-deploy-${{ vars.AWS_REGION || 'ap-northeast-2' }}-${{ vars.ECS_CLUSTER }}-${{ vars.ECS_SERVICE || vars.DASHBOARD_SERVICE }}
+      group: ecs-deploy-${{ github.repository }}
       cancel-in-progress: false
     permissions:
       contents: read
       id-token: write
-    env:
-      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
-      ECS_SERVICE: ${{ vars.ECS_SERVICE || vars.DASHBOARD_SERVICE }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -328,28 +325,42 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
-          ECS_DEPLOY_ROLE_ARN: ${{ vars.ECS_DEPLOY_ROLE_ARN }}
+          ECS_DEPLOY_ROLE_ARN: ${{ secrets.ECS_DEPLOY_ROLE_ARN }}
+          ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
         run: |
+          set +x
           set -euo pipefail
-          head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if ! head_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha' 2>/dev/null)" || [[ -z "$head_sha" ]]; then
+            echo "Could not verify the latest commit on main" >&2
+            exit 1
+          fi
           if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
             echo "A newer commit is on main. Skipping this ECS update." >> "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          : "${ECS_DEPLOY_ROLE_ARN:?Set ECS_DEPLOY_ROLE_ARN}" "${ECS_CLUSTER:?Set ECS_CLUSTER}" "${ECS_SERVICE:?Set ECS_SERVICE}"
+          for name in ECS_DEPLOY_ROLE_ARN ECS_CLUSTER ECS_SERVICE; do
+            if [[ ! "${!name:-}" =~ [^[:space:]] ]]; then
+              echo "Set the $name repository secret" >&2
+              exit 1
+            fi
+          done
 
       - name: Configure AWS credentials
         if: steps.target.outputs.skip != 'true'
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
-          role-to-assume: ${{ vars.ECS_DEPLOY_ROLE_ARN }}
+          role-to-assume: ${{ secrets.ECS_DEPLOY_ROLE_ARN }}
+          mask-aws-account-id: true
           aws-region: ${{ vars.AWS_REGION || 'ap-northeast-2' }}
           role-session-name: ecs-deploy-${{ github.run_id }}
 
       - name: Deploy verified image and wait for ECS
         if: steps.target.outputs.skip != 'true'
         env:
+          ECS_CLUSTER: ${{ secrets.ECS_CLUSTER }}
+          ECS_SERVICE: ${{ secrets.ECS_SERVICE }}
           IMAGE: ${{ needs.merge.outputs.deployment_image }}
           VERSION: ${{ needs.merge.outputs.deployment_version }}
         run: bash .github/scripts/deploy-ecs.sh

@@ -24,9 +24,13 @@ Dashboard와 `cloudflared`는 같은 ECS Fargate Task에서 실행합니다. 엔
 
 예시의 Dashboard Service는 Task 1개와 Dashboard용 Cloud Map 등록을 사용합니다. 터널만 사용하는 구성에서는 Dashboard용 등록을 생략할 수 있습니다. 이 경우 Service의 `serviceRegistries`와 오프라인 검사 스크립트의 등록 조건을 함께 조정합니다. 엔진용 Cloud Map 등록은 Dashboard가 엔진에 연결할 때 사용합니다.
 
-## 웹 이미지를 교체할 때
+## GitHub Actions로 배포할 때
 
-저장소 루트에서 아래 명령을 실행합니다. `AWS_REGION`, `ECS_CLUSTER`, `DASHBOARD_SERVICE`는 배포할 환경의 값으로 설정합니다. Task 정의의 `dashboard.image`를 새 digest로 바꾸고 등록합니다.
+[Dashboard 자동 배포](../../.github/ECS_DEPLOYMENT.md)에 따라 배포 역할과 대상은 Repository Secrets에 등록합니다. `ECS_DEPLOY_ENABLED`가 `true`이면 최신 `main`의 이미지를 기존 서비스에 배포합니다. `false`이거나 등록하지 않으면 GHCR 이미지 게시와 provenance attestation까지 진행합니다.
+
+## 웹 이미지를 수동으로 교체할 때
+
+저장소 루트에서 아래 명령을 실행합니다. `AWS_REGION`, `ECS_CLUSTER`, `ECS_SERVICE`는 배포할 환경의 값으로 설정합니다. Task 정의의 `dashboard.image`를 새 digest로 바꾸고 등록합니다.
 
 ```sh
 aws ecs register-task-definition --region "$AWS_REGION" \
@@ -44,10 +48,10 @@ node scripts/validate-ecs.mjs deploy/ecs/task-definition.local.json deploy/ecs/s
 
 ```sh
 aws ecs update-service --region "$AWS_REGION" \
-  --cluster "$ECS_CLUSTER" --service "$DASHBOARD_SERVICE" \
+  --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" \
   --task-definition "$DASHBOARD_TASK_REVISION"
 aws ecs wait services-stable --region "$AWS_REGION" \
-  --cluster "$ECS_CLUSTER" --services "$DASHBOARD_SERVICE"
+  --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
 ```
 
 최초 배포에서는 `update-service` 대신 `aws ecs create-service --region "$AWS_REGION" --cli-input-json file://deploy/ecs/service.local.json`을 사용합니다. 예시는 롤링 배포(100/200)와 실패 시 자동 롤백을 켭니다. 교체 중에는 웹 Task가 잠시 2개가 될 수 있습니다. 수동 복구 시에는 동작을 확인한 이전 Dashboard 리비전을 지정합니다.
