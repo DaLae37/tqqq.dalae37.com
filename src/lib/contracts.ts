@@ -21,6 +21,22 @@ const modules = z.object({
   orders: moduleState, history: moduleState, parking: moduleState.catch(undefined), read_api: moduleState,
 }).optional();
 const dependencyDiagnostics = z.object({ db: diagnostic, api: diagnostic, schema: diagnostic }).nullish();
+// A calendar day belongs to New York. Only the read and update timestamps are UTC instants.
+const calendarDay = z.iso.date().nullish().catch(undefined);
+const calendarTime = z.iso.datetime({ offset: true }).max(80).regex(/(?:Z|\+00:00)$/).nullish().catch(undefined);
+const tradingCalendar = z.object({
+  status: z.enum(["ready", "expiring", "expired", "no_next_day", "unavailable"]).nullish().catch(undefined),
+  source: z.enum(["s3", "embedded"]).nullish().catch(undefined),
+  as_of_day: calendarDay, valid_from: calendarDay, valid_until: calendarDay,
+  trading_days: integer.nullish().catch(undefined), days_remaining: z.number().int().nullish().catch(undefined),
+  next_trading_day: calendarDay,
+  read_status: z.enum(["disabled", "pending", "applied", "unchanged", "read_failed", "invalid", "incomplete"]).nullish().catch(undefined),
+  last_read_at: calendarTime, last_applied_at: calendarTime,
+  auto_update_enabled: z.boolean().nullish().catch(undefined),
+  update_status: z.enum(["disabled", "pending", "published", "unchanged", "failed"]).nullish().catch(undefined),
+  last_update_at: calendarTime, last_update_success_at: calendarTime,
+}).nullish().catch(undefined);
+
 const signal = z.object({
   key: maybeText, symbol: text, side: text, reason: text, signal_price: decimal,
   sma_value: maybeDecimal, signal_symbol: maybeText, source_day: text,
@@ -43,6 +59,7 @@ const holdingValuation = z.object({
 });
 export const statusSchema = z.object({
   mode: z.enum(["pause", "start", "test", "stop"]), orders_enabled: z.boolean(),
+  trading_calendar: tradingCalendar,
   sgov_parking_enabled: z.boolean().nullish().catch(undefined),
   dry_run: z.boolean().optional(), health: z.object({ db: z.boolean(), api: z.boolean(), schema: z.boolean().optional() }),
   reason: maybeText, last_check_at: timestamp.nullish(), last_evaluation_at: timestamp.nullish(),

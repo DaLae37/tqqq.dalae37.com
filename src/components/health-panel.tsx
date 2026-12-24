@@ -3,6 +3,7 @@ import { label, time } from "@/lib/format";
 import { assessmentWait, diagnosticLabel } from "@/lib/execution-wait";
 import { DataState } from "@/components/data-state";
 import { EnabledBadge, StatusBadge, modeTone, type StatusTone } from "@/components/status-badge";
+import { TradingCalendar } from "@/components/trading-calendar";
 
 export function HealthPanel({ data }: { data: Overview }) {
   const status = data.status.data;
@@ -49,6 +50,7 @@ export function HealthPanel({ data }: { data: Overview }) {
   if (wait) rows.push([wait.title, wait.detail, time(status?.last_evaluation_at)]);
   else rows.push(["마지막 평가의 주문 보류 사유", status?.assessment?.execution_wait_reason === null ? "없음" : "미제공", time(status?.last_evaluation_at)]);
   return <section className="panel health-panel"><div className="panel-heading"><div><p className="eyebrow">ENGINE HEALTH</p><h2>연결 상태와 실행 상태</h2></div><span className="badge">조회 전용</span></div>
+    <TradingCalendar calendar={status?.trading_calendar} />
     <p className="notice">‘읽기 API 준비’는 조회에 필요한 토큰과 데이터베이스 점검 결과입니다. 주문이 보류된 경우 ‘신규 주문 가능 여부’와 모듈별 상태를 함께 확인하세요.</p>
     <dl className="health-list">{rows.map(([name, value, source]) => <div key={name}><dt>{name}</dt><dd>{value}</dd><dd className="muted">{source}</dd></div>)}</dl>
     <h3 className="small-title">모듈별 현재 상태</h3>

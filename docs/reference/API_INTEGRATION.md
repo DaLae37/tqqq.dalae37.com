@@ -13,7 +13,7 @@
 | Market | 없음 | 시세·거래량은 종목별 TradingView 공식 위젯에서 조회 |
 | Trades | `/v1/orders`. 상세에서 주문을 찾으면 `/v1/order-events`, 연결 신호를 찾을 키가 있으면 `/v1/signals` 추가 | 주문, 상위 주문·연결 신호, 개별 체결·상태 변경 |
 | Portfolio | `/v1/status`, `/v1/portfolio` | 자산·손익 요약, 보유 수량·평가손익, SPYM 적립·출금 대기 자금, SGOV 파킹 |
-| Status | `/v1/status`, `/health/live`, `/health/ready` | 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
+| Status | `/v1/status`, `/health/live`, `/health/ready` | 거래 캘린더, 거래 모듈과 HTTP 프로세스·읽기 API 준비 상태 |
 
 - Dashboard는 `assessment.trend_reference`가 없고 QQQ 추세 신호가 있는 이전 응답에서만 `/v1/strategy-versions`를 추가로 조회해 SMA 기간을 확인한다.
 - Dashboard는 `/v1/annual-pnl`을 호출하지 않는다. Portfolio에서 이전 엔진의 연도별 원화 손익을 조회할 때만 사용한다. 장부 미초기화, SGOV 지원 또는 `realized_pnl` 필드가 확인되면 생략한다.
@@ -60,6 +60,20 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 
 - `execution_wait_reason`의 `extended_hours_support_unverified`, `external_reconciliation_pending`, `order_capacity_unverified`는 각각 시간외 지원 확인, 외부 거래와 계좌 잔고 대조, 주문 가능 수량 확인 대기다.
 - `assessment.modules.decision`이 `error`일 때 해당 모듈의 `last_error_details`로 종가 확인 보류를 설명한다. `stage`는 확인 단계(`qqq_regular_closes`, `tqqq_regular_close`), `code`는 자료 부족(`market_history_incomplete`) 또는 종가 불일치(`daily_close_mismatch`)다. 이 진단으로 엔진 모드나 주문 활성화 값을 바꾸지 않는다.
+
+## 거래 캘린더
+
+[Status의 거래 캘린더](../../src/components/trading-calendar.tsx)는 기존 `GET /v1/status` 최상위의 `trading_calendar`만 사용한다. 별도 요청이나 폴링을 추가하지 않는다. 객체가 없으면 캘린더만 확인 불가로 표시하고, 일부 필드의 형식이 잘못되면 해당 값만 제외한다.
+
+| 필드 | 화면 처리 |
+|---|---|
+| `status`, `source` | 현재 적용 상태와 출처(S3·내장 일정). 남은 일수나 갱신 결과로 상태를 재판정하지 않는다. |
+| `as_of_day`, `valid_from`, `valid_until`, `next_trading_day` | 미국 동부 기준 날짜를 YYYY-MM-DD 그대로 표시한다. |
+| `trading_days`, `days_remaining` | 전체 등록 거래일 수와 남은 달력 일수. 종료일의 0과 만료 후 음수를 보존한다. |
+| `auto_update_enabled`, `update_status`, `last_update_at`, `last_update_success_at` | 자동 갱신 설정, 결과, 마지막 시도·성공 시각. `published`는 S3 게시 성공이며 `unchanged`도 갱신 성공에 포함된다. |
+| `read_status`, `last_read_at`, `last_applied_at` | 마지막 S3 읽기 결과, 확인 시각과 적용 시각. 변경 없음·실패 시에도 이전 적용 시각이 남을 수 있다. |
+
+UTC 시각은 기존 `time()`으로 KST로 변환한다. 자동 갱신 이력은 엔진 프로세스, 읽기 이력은 현재 거래 컨텍스트에 한정된다. 캘린더 경고는 실행 모드와 신규 주문 가능 여부를 바꾸지 않는다.
 
 ## SMA200 판단 근거
 

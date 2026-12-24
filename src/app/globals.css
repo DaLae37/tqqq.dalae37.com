@@ -118,6 +118,20 @@ input[type=checkbox] { accent-color: var(--accent); }
 .module-diagnostic { min-width: 12rem; max-width: 26rem; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .health-error { color: var(--danger); font-weight: 700; overflow-wrap: anywhere; }
 .health-panel .health-list > div > dd:first-of-type .muted { color: var(--muted); font-weight: 400; }
+.trading-calendar { margin-top: 1rem; padding: 1rem; border-radius: .5rem; background: var(--content-bg); font-size: .75rem; word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.calendar-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; }
+.calendar-heading h3 { margin: 0; font-size: .875rem; }
+.calendar-source { display: flex; flex-wrap: wrap; gap: .125rem 1rem; margin-left: auto; color: var(--muted); }
+.calendar-facts time { display: inline-block; }
+.calendar-facts { margin: 1rem 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; color: var(--muted); }
+.calendar-facts dd:first-of-type { margin: .25rem 0; font-weight: 600; font-size: .9375rem; color: var(--text); }
+.calendar-facts dd.health-error { color: var(--status-error); }
+.calendar-facts .calendar-warning { color: var(--status-paused); font-weight: 700; }
+@media (max-width: 74rem) { .calendar-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 40rem) {
+  .calendar-source { width: 100%; }
+  .calendar-facts { grid-template-columns: minmax(0, 1fr); }
+}
 .status-dot { width: .4375rem; height: .4375rem; display: inline-block; flex-shrink: 0; background: currentColor; border-radius: 50%; }
 .strip-divider { width: 1px; height: .875rem; background: var(--line); }
 .strip-time { margin-left: auto; font-variant-numeric: tabular-nums; }

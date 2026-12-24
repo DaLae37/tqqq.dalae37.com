@@ -175,6 +175,71 @@ test("USD deposits are shown once and never create a trend signal or change cycl
   }
 });
 
+test("calendar validity, automatic publication and S3 application stay independent on Status", async ({ page }) => {
+  const region = page.getByRole("region", { name: "거래 캘린더" });
+  const badge = region.locator(".status-badge");
+  const current = {
+    status: "ready", source: "s3", as_of_day: "2026-12-31", valid_from: "2026-01-01", valid_until: "2028-12-31",
+    trading_days: 753, days_remaining: 731, next_trading_day: "2027-01-04",
+    read_status: "unchanged", last_read_at: "2026-12-31T15:00:00+00:00", last_applied_at: "2026-12-29T15:00:00Z",
+    auto_update_enabled: true, update_status: "failed", last_update_at: "2026-12-31T14:55:00Z",
+    last_update_success_at: "2026-12-30T14:55:00+00:00",
+  };
+  async function show(fields: object, state: string, tone: string) {
+    await writeFile(strategyScenarioFile, JSON.stringify({ status: { mode: "start", orders_enabled: true,
+      reason: "operator_start", live_trading_enabled: true, trading_calendar: { ...current, ...fields } } }));
+    await page.goto("/status");
+    await expect(badge).toHaveText(state);
+    await expect(badge).toHaveAttribute("data-tone", tone);
+    await expect(page.locator(".engine-strip > .status-badge")).toHaveText("START");
+    await expect(page.locator(".strip-orders .status-badge")).toHaveText("활성");
+    await expect(page.locator(".data-error")).toHaveCount(0);
+  }
+  try {
+    await show({}, "정상", "healthy");
+    for (const value of ["미국 동부 기준 2026-12-31", "2026-01-01 ~ 2028-12-31", "731일", "2027-01-04",
+      "753일", "변경 없음", "마지막 적용 2026. 12. 30. 00:00:00 KST", "마지막 성공 2026. 12. 30. 23:55:00 KST"]) {
+      await expect(region).toContainText(value);
+    }
+    await expect(region.locator(".health-error")).toHaveText("갱신 실패");
+    await page.setViewportSize({ width: 1440, height: 920 });
+    await region.screenshot({ path: "test-results/calendar-1440.png" });
+    await show({ status: "expiring", days_remaining: 7, valid_until: "2027-01-07", source: "embedded",
+      update_status: "published", last_applied_at: null, read_status: "incomplete" }, "만료 임박", "paused");
+    await expect(region.locator(".calendar-warning")).toContainText("7일");
+    await expect(region).toContainText("내장 일정");
+    await expect(region).toContainText("갱신 완료 (S3 게시)");
+    await expect(region.locator(".health-error")).toHaveText("거래일 누락 또는 휴장일 불일치");
+    await expect(region).toContainText("마지막 적용 확인 불가");
+    await expect(region).not.toContainText("적용 완료");
+    for (const width of [1440, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 920 });
+      await page.emulateMedia({ colorScheme: width === 390 || width === 1440 ? "dark" : "light" });
+      expect(await region.evaluate(element => [element, ...element.querySelectorAll("dd, dt, span")].every(
+        node => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= window.innerWidth))).toBe(true);
+      expect(await region.locator(".calendar-source span").last().evaluate(element => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return new Set(Array.from(range.getClientRects(), rect => rect.top)).size;
+      })).toBe(1);
+      await region.screenshot({ path: `test-results/calendar-warning-${width}.png` });
+    }
+    await show({ status: "expired", valid_until: "2026-12-29", days_remaining: -2, next_trading_day: null,
+      update_status: "disabled", auto_update_enabled: false, read_status: "read_failed" }, "만료", "error");
+    await expect(region).toContainText("남은 일수 -2일");
+    await expect(region).toContainText("거래 캘린더가 만료됐습니다.");
+    await expect(region).toContainText("비활성화");
+    await expect(region).toContainText("조회 실패");
+    await show({ status: "no_next_day", valid_until: current.as_of_day, days_remaining: 0, next_trading_day: null,
+      update_status: "unchanged", read_status: "invalid" }, "다음 거래일 없음", "error");
+    await expect(region).toContainText("남은 일수 0일");
+    await expect(region).toContainText("다음 거래일을 확인할 수 없습니다.");
+    await expect(region).toContainText("일정 검증 실패");
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
+});
+
 test("extended hours support, close checks, previous errors and order readiness stay independent", async ({ page }) => {
   const failure = { stage: "tqqq_regular_close", code: "daily_close_mismatch" };
   const decision = { status: "error", blocked_by: [], last_error_details: failure };
@@ -274,6 +339,10 @@ test("Status distinguishes read API readiness from trading module readiness", as
   await expect(reference).toContainText("이 평가의 기준선은 참고용입니다.");
   await page.getByRole("link", { name: "엔진 상태 상세 ↗" }).click();
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("PAUSE");
+  const calendar = page.getByRole("region", { name: "거래 캘린더" });
+  await expect(calendar.locator(".status-badge")).toHaveText("확인 불가");
+  await expect(calendar.locator(".status-badge")).toHaveAttribute("data-tone", "neutral");
+  await expect(calendar.locator("dd")).toHaveCount(0);
   await expect(page.locator(".engine-strip")).not.toContainText("SGOV");
   const parking = page.getByText("SGOV 파킹 설정", { exact: true }).locator("..").locator(".status-badge");
   await expect(parking).toHaveText("확인 불가");

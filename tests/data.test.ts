@@ -16,6 +16,48 @@ test("all mock resources satisfy the engine response contracts", () => {
     assert.equal(result.success, true, `${resource}: ${result.success ? "" : result.error.message}`);
   }
 });
+test("calendar preserves the engine's New York dates, signed days and independent S3 results", () => {
+  const fixture = mockResource("status") as Record<string, unknown>;
+  const calendar = {
+    status: "ready", source: "s3", as_of_day: "2026-12-31", valid_from: "2026-01-01", valid_until: "2028-12-31",
+    trading_days: 753, days_remaining: 731, next_trading_day: "2027-01-04",
+    read_status: "unchanged", last_read_at: "2026-12-31T15:00:00+00:00", last_applied_at: "2026-12-29T15:00:00Z",
+    auto_update_enabled: true, update_status: "failed", last_update_at: "2026-12-31T14:55:00.123456+00:00",
+    last_update_success_at: "2026-12-30T14:55:00+00:00",
+  };
+  const read = (fields: object) => resourceSchemas.status.parse({ ...fixture, trading_calendar: { ...calendar, ...fields } }).trading_calendar;
+  assert.deepEqual(read({ bucket: "private", calendar_days: ["sensitive"], token: "secret" }), calendar);
+  for (const [status, days_remaining] of [["expiring", 1], ["no_next_day", 0], ["expired", -2], ["unavailable", null]]) {
+    const fields = { status, days_remaining, next_trading_day: null };
+    assert.deepEqual(read(fields), { ...calendar, ...fields });
+  }
+  for (const read_status of ["disabled", "pending", "applied", "unchanged", "read_failed", "invalid", "incomplete"]) {
+    assert.equal(read({ read_status })?.read_status, read_status);
+  }
+  for (const update_status of ["disabled", "pending", "published", "unchanged", "failed"]) {
+    assert.equal(read({ update_status })?.update_status, update_status);
+  }
+});
+
+test("missing or malformed calendar fields never discard engine status or fabricate values", () => {
+  const fixture = mockResource("status") as Record<string, unknown>;
+  const legacy = resourceSchemas.status.parse(fixture);
+  assert.equal(legacy.trading_calendar, undefined);
+  for (const value of [null, 0, false, "ready", [], undefined]) {
+    const { trading_calendar, ...status } = resourceSchemas.status.parse({ ...fixture, trading_calendar: value });
+    assert.equal(trading_calendar, value === null ? null : undefined);
+    assert.deepEqual(status, legacy);
+  }
+  const invalid = { status: "other", source: "s3://private", valid_from: "2026-02-29", valid_until: "2026-13-01",
+    next_trading_day: "2026-03-02T00:00:00Z", days_remaining: "0", trading_days: -1, auto_update_enabled: "false",
+    read_status: "ok", update_status: "applied", last_applied_at: "2026-01-01", last_read_at: "2026-03-01T20:01:00+09:00",
+    last_update_at: "2026-02-30T12:00:00Z" };
+  const { trading_calendar, ...status } = resourceSchemas.status.parse({ ...fixture,
+    trading_calendar: { ...invalid, as_of_day: "2028-02-29", last_update_success_at: null } });
+  assert.deepEqual(status, legacy);
+  assert.deepEqual(JSON.parse(JSON.stringify(trading_calendar)), { as_of_day: "2028-02-29", last_update_success_at: null });
+});
+
 test("whitelist strips credentials, original payloads and unknown nested fields", () => {
   const fixture = mockResource("status") as Record<string, unknown>;
   const parsed = resourceSchemas.status.parse({ ...fixture, token: "secret", account_number: "private",
