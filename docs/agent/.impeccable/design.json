@@ -187,7 +187,7 @@
     "breakpoints": [
       {
         "name": "주 메뉴 2열 (Header 너비)",
-        "value": "max(18rem, 37ch)"
+        "value": "max(18rem, 36ch)"
       },
       {
         "name": "좁은 모바일",
@@ -264,9 +264,9 @@
     {
       "name": "주 메뉴",
       "kind": "nav",
-      "description": "현재 화면은 청보라색 밑줄로 표시한다. 모바일에서는 현재 화면의 배경색을 바꾼다. 주 메뉴는 4열 2행으로 배치하고 Header 너비가 max(18rem, 37ch) 이하면 2열 4행으로 바꾼다.",
+      "description": "현재 화면은 청보라색 밑줄로 표시한다. 모바일에서는 현재 화면의 배경색을 바꾼다. 주 메뉴는 4열 2행으로 배치하고 Header 너비가 max(18rem, 36ch) 이하면 2열 4행으로 바꾼다.",
       "html": "<div class=\"ds-header\"><nav class=\"ds-nav\" aria-label=\"200TQQQ 주 메뉴\"><a href=\"/\" aria-current=\"page\">Dashboard</a><a href=\"/strategy\">Strategy</a><a href=\"/backtest\">Backtest</a><a href=\"/engine\">Engine</a><a href=\"/portfolio\">Portfolio</a><a href=\"/trades\">Trades</a><a href=\"/market\">Market</a><a href=\"/status\">Status</a></nav></div>",
-      "css": ".ds-header { container: ds-header / inline-size; font-size: .875rem; font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), system-ui, sans-serif; } .ds-nav { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; justify-content: center; column-gap: clamp(1rem, 1.8vw, 2rem); } .ds-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted, #566178); font-size: .9375rem; font-weight: 500; text-decoration: none; } .ds-nav a[aria-current] { color: var(--accent, #4b4dcc); font-weight: 700; } .ds-nav a[aria-current]::after { content: \"\"; position: absolute; inset: auto 0 -1px; height: 3px; background: currentColor; } .ds-nav a:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-nav a:active { -webkit-tap-highlight-color: var(--accent-soft, #eeeefd); } @media (hover: hover) and (pointer: fine) { .ds-nav a:hover { color: var(--accent, #4b4dcc); } } @container ds-header (max-width: max(75rem, 150ch)) { .ds-nav { justify-content: flex-start; column-gap: 1.75rem; } .ds-nav a { min-height: 3rem; } } @container ds-header (max-width: max(62rem, 86ch)) { .ds-nav { gap: 0; justify-content: space-between; } } @container ds-header (max-width: max(45rem, 68ch)) { .ds-nav { display: grid; grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); gap: 0; } .ds-nav a { min-height: 2.5rem; font-size: .875rem; } .ds-nav a[aria-current] { background: var(--accent-soft, #eeeefd); border-radius: .375rem; } .ds-nav a[aria-current]::after { content: none; } } @media (max-width: 23.75rem) { .ds-nav a { font-size: .8125rem; } } @container ds-header (max-width: max(18rem, 37ch)) { .ds-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (forced-colors: active) { .ds-nav a[aria-current] { text-decoration: underline; } }"
+      "css": ".ds-header { container: ds-header / inline-size; font-size: .875rem; font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), system-ui, sans-serif; } .ds-nav { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; justify-content: center; column-gap: clamp(1rem, 1.8vw, 2rem); } .ds-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted, #566178); font-size: .9375rem; font-weight: 500; text-decoration: none; } .ds-nav a[aria-current] { color: var(--accent, #4b4dcc); font-weight: 700; } .ds-nav a[aria-current]::after { content: \"\"; position: absolute; inset: auto 0 -1px; height: 3px; background: currentColor; } .ds-nav a:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-nav a:active { -webkit-tap-highlight-color: var(--accent-soft, #eeeefd); } @media (hover: hover) and (pointer: fine) { .ds-nav a:hover { color: var(--accent, #4b4dcc); } } @container ds-header (max-width: max(75rem, 150ch)) { .ds-nav { justify-content: flex-start; column-gap: 1.75rem; } .ds-nav a { min-height: 3rem; } } @container ds-header (max-width: max(62rem, 86ch)) { .ds-nav { gap: 0; justify-content: space-between; } } @container ds-header (max-width: max(45rem, 68ch)) { .ds-nav { display: grid; grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); gap: 0; } .ds-nav a { min-height: 2.5rem; font-size: .875rem; } .ds-nav a[aria-current] { background: var(--accent-soft, #eeeefd); border-radius: .375rem; } .ds-nav a[aria-current]::after { content: none; } } @media (max-width: 23.75rem) { .ds-nav a { font-size: .8125rem; } } @container ds-header (max-width: max(18rem, 36ch)) { .ds-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (forced-colors: active) { .ds-nav a[aria-current] { text-decoration: underline; } }"
     },
     {
       "name": "엔진 상태",
@@ -303,6 +303,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "982fd5b5a2de5122dd36ee1a50a8af7be5d8a82b194686979c19ebc901bc283a"
+    "digest": "812092fa810a78f91889c6bdec16bcde261f65af5a58adb9d669090b201382dd"
   }
 }

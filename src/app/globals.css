@@ -613,7 +613,7 @@ td .unit { font-size: 1em; }
   .table-filters label:nth-child(3) { grid-column: 1 / -1; }
   .chart-links a { padding-inline: .375rem; }
 }
-@container site-header (max-width: max(18rem, 37ch)) {
+@container site-header (max-width: max(18rem, 36ch)) {
   .header-inner { grid-template-columns: minmax(0, 1fr); }
   .main-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .header-links { grid-area: auto; justify-self: start; flex-flow: row wrap; column-gap: .75rem; }
