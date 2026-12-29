@@ -97,16 +97,22 @@ test("Market stacks all four official charts in order and follows the site theme
 test("chart credits retain readable contrast after the embed injects its styles", async ({ page }) => {
   for (const path of ["/", "/market"]) {
     await page.goto(path);
+    const count = path === "/" ? 1 : 4;
     const charts = page.locator('.chart-stack > section[data-state="ready"]');
-    await expect(charts).toHaveCount(path === "/" ? 1 : 4);
+    await expect(charts).toHaveCount(count);
     await page.addStyleTag({ content: `
       .tradingview-widget-copyright span { color: #b2b5be !important; }
       .tradingview-widget-copyright .blue-text { color: #2962ff !important; }
     ` });
     for (const colorScheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme });
-      const credits = charts.locator(".tradingview-widget-copyright");
-      await expect(credits).toHaveCount(path === "/" ? 1 : 4);
+      // A theme change replaces each iframe. The previous theme may still be ready for a frame.
+      const scripts = charts.locator(`script[src="${widgetScript}"]`);
+      await expect.poll(async () => (await scripts.allTextContents()).map(text => JSON.parse(text).theme))
+        .toEqual(Array(count).fill(colorScheme));
+      await expect(charts.locator("iframe")).toHaveCount(count);
+      const credits = page.locator(".chart-stack .tradingview-widget-copyright");
+      await expect(credits).toHaveCount(count);
       const ratios = await credits.evaluateAll(nodes => {
         function luminance(color: string) {
           const [r, g, b] = color.match(/\d+/g)!.map(value => {
@@ -123,7 +129,7 @@ test("chart credits retain readable contrast after the embed injects its styles"
           });
         });
       });
-      expect(ratios).toHaveLength(path === "/" ? 2 : 8);
+      expect(ratios).toHaveLength(count * 2);
       expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
       for (const credit of await credits.all()) {
         await expect(credit).toBeVisible();
