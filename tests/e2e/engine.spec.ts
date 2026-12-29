@@ -34,6 +34,9 @@ test("public summary and portfolio retain actual upstream values without demo la
   await expect(cards.nth(3).locator("strong")).toHaveText("미제공");
   await expect(page.locator("tbody tr")).toHaveCount(5);
   await expect(page.locator(".trade-panel .panel-heading .badge")).toHaveText("5건");
+  const recentLinks = page.locator(".recent-orders").getByRole("link");
+  await expect(recentLinks.first()).toHaveAccessibleName("TQQQ 매수 상세, 주문 생성 2026. 11. 13. 05:45:00 KST, 목록 1번째");
+  await expect(recentLinks.last()).toHaveAccessibleName("TQQQ 매수 상세, 주문 생성 2026. 11. 09. 05:45:00 KST, 목록 5번째");
   await expect(page.locator(".summary-grid")).toContainText("8,023.76");
   await expect(page.locator(".demo-banner")).toHaveCount(0);
   await page.screenshot({ path: "test-results/strategy-reference-engine.png", fullPage: true });
@@ -313,8 +316,10 @@ test("additional orders retain their reason, session and Friday ET date across t
     await expect(rows).toHaveCount(1);
     await expect(rows).toContainText("TQQQ 추가 매수");
     for (const text of ["2026. 12. 19.", "애프터마켓", "부분 체결", "7 / 2주"]) await expect(rows).toContainText(text);
+    await expect(rows.getByRole("link")).toHaveAccessibleName("상세 ↗ TQQQ 매수, 주문 생성 2026. 12. 19. 08:30:00 KST, 목록 1번째");
     await page.getByRole("combobox", { name: "시간 기준" }).selectOption("America/New_York");
     await expect(rows).toContainText("2026. 12. 18.");
+    await expect(rows.getByRole("link")).toHaveAccessibleName("상세 ↗ TQQQ 매수, 주문 생성 2026. 12. 18. 18:30:00 ET, 목록 1번째");
     await page.setViewportSize({ width: 320, height: 880 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await rows.getByRole("link").click();
@@ -446,7 +451,9 @@ test("public trade filters, pagination and individual fills still work", async (
   await page.getByRole("combobox", { name: "상태", exact: true }).selectOption("PARTIALLY_FILLED");
   await page.getByRole("combobox", { name: "정렬", exact: true }).selectOption("asc");
   await expect(page.locator("tbody tr")).toHaveCount(2);
-  await page.getByRole("link", { name: "상세 ↗", exact: true }).first().click();
+  const first = page.locator("tbody tr").first().getByRole("link", { name: "상세 ↗ TQQQ 매도, 주문 생성 2026. 10. 29. 05:45:00 KST, 목록 1번째", exact: true });
+  await expect(first).toHaveText("상세 ↗");
+  await first.click();
   await expect(page.getByRole("heading", { name: "확인된 개별 체결" })).toBeVisible();
   await expect(page.getByText("주문 전송 시도", { exact: true })).toBeVisible();
   await expect(page.getByText("개별 체결", { exact: true })).toBeVisible();
@@ -456,7 +463,8 @@ test("external order detail resolves encoded IDs from links and direct navigatio
   const id = "external:00000000-0000-5000-8000-000000000001:order";
   const path = `/trades/${encodeURIComponent(id)}`;
   await page.goto("/trades");
-  const link = page.locator("tbody tr").first().getByRole("link", { name: "상세 ↗", exact: true });
+  const link = page.locator("tbody tr").first().getByRole("link", { name: "상세 ↗ TQQQ 매수, 주문 생성 2026. 11. 13. 05:45:00 KST, 목록 1번째", exact: true });
+  await expect(link).toHaveText("상세 ↗");
   await expect(link).toHaveAttribute("href", path);
   await link.click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("거래 상세");
@@ -465,12 +473,27 @@ test("external order detail resolves encoded IDs from links and direct navigatio
   await expect(page.getByText("개별 체결", { exact: true })).toBeVisible();
   for (const url of [path, `/trades/${id}`, `/dashboard${path}`]) {
     await page.goto(url);
+    await expect(page).toHaveTitle("거래 상세 — 200TQQQ");
+    // The ID alone does not determine the origin of a trade.
+    await expect(page.locator(".signal-section h2")).toHaveText("전략 신호");
     await expect(page.getByText(id, { exact: true })).toBeVisible();
   }
 });
 
 test("rejected orders show review only when the linked signal confirms it", async ({ page }) => {
-  await page.goto("/trades/demo-order-6");
+  const { items } = mockResource("orders") as { items: { id: string }[] };
+  const { items: signals } = mockResource("signals") as { items: { id: string }[] };
+  const strategy = { symbol: "TQQQ", reason: "TAKE_PROFIT" };
+  try {
+    await writeFile(strategyScenarioFile, JSON.stringify({
+      orders: { items: items.map(order => ["demo-order-6", "demo-order-18"].includes(order.id) ? { ...order, ...strategy } : order) },
+      signals: { items: signals.map(signal => signal.id === "demo-signal-18" ? { ...signal, ...strategy } : signal) },
+    }));
+    await page.goto("/trades/demo-order-6");
+    await expect(page.locator(".signal-section h2")).toHaveText("전략 신호");
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
   await expect(page.locator(".panel-heading .state-rejected")).toHaveText("주문 거절");
   await expect(page.getByText("상위 주문", { exact: true }).locator("..")).toContainText("demo-order-18");
   await expect(page.getByText("연결 신호", { exact: true }).locator("..")).toContainText("demo-signal-18");

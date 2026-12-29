@@ -2,7 +2,8 @@ import type { Overview, Status } from "@/lib/contracts";
 import { label, time } from "@/lib/format";
 import { assessmentWait, diagnosticLabel } from "@/lib/execution-wait";
 import { DataState } from "@/components/data-state";
-import { EnabledBadge, StatusBadge, modeTone, type StatusTone } from "@/components/status-badge";
+import { EnabledBadge, StatusBadge, type StatusTone } from "@/components/status-badge";
+import { EngineModeBadge, OrderAvailability } from "@/components/engine-freshness";
 import { TradingCalendar } from "@/components/trading-calendar";
 
 export function HealthPanel({ data }: { data: Overview }) {
@@ -35,9 +36,9 @@ export function HealthPanel({ data }: { data: Overview }) {
     ["거래 DB 스키마", state(status?.health.schema), diagnostic(status?.health_error_details?.schema)],
     ["메리츠 API 마지막 점검 (KST)", time(status?.api_health_checked_at), status?.api_health_checked == null ? "점검 여부 미제공" : status.api_health_checked ? "최근 점검에서 API 응답 확인 시도" : status?.api_health_checked_at ? "최근 점검 생략 · 이전 결과 표시" : "첫 점검 대기"],
     ["메리츠 연결 연속 실패", <span className={status?.consecutive_api_failures ? "health-error" : ""}>{status?.consecutive_api_failures == null ? "미제공" : `${status.consecutive_api_failures}회`}</span>, "점검 생략은 실패 횟수에 포함하지 않음"],
-    ["실행 모드", <StatusBadge tone={modeTone(status?.mode)}>{status?.mode ?? "확인 불가"}</StatusBadge>, modeHelp[status?.mode ?? ""] ?? "실행 모드 확인 불가"],
+    ["실행 모드", status ? <EngineModeBadge mode={status.mode} detailed /> : <StatusBadge tone="neutral">확인 불가</StatusBadge>, modeHelp[status?.mode ?? ""] ?? "실행 모드 확인 불가"],
     ["실거래 설정", <EnabledBadge value={status?.live_trading_enabled} />, "신규 주문 가능 여부는 아래 항목에서 확인"],
-    ["신규 주문 가능 여부", <EnabledBadge value={status?.orders_enabled} />, diagnosticLabel(status?.reason) ?? "확인 불가"],
+    ["신규 주문 가능 여부", <OrderAvailability enabled={status?.orders_enabled} />, diagnosticLabel(status?.reason) ?? "확인 불가"],
     ["시간외 주문 지원", <StatusBadge tone={verified == null ? "neutral" : verified ? "healthy" : "paused"}>{verified == null ? "확인 불가" : verified ? "검증 완료" : "미검증"}</StatusBadge>, "세션별 주문 허용 여부와 실제 접수 여부는 별도 확인"],
     ["마지막 평가 당시 세션", label(status?.assessment?.session), "엔진이 마지막으로 평가한 미국 시장 상태"],
     ["SGOV 파킹 설정", <EnabledBadge value={status?.sgov_parking_enabled} />, "실행 상태는 아래 ‘모듈별 현재 상태’에서 확인"],

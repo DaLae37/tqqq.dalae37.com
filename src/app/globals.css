@@ -65,7 +65,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; background: var(--content-bg); color: var(--text); font-family: var(--font-noto-sans-kr), "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: .875rem; line-height: 1.6; font-synthesis: none; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; background: var(--content-bg); color: var(--text); font-family: var(--font-noto-sans-kr-ui), var(--font-noto-sans-kr), "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; font-size: .875rem; line-height: 1.6; font-synthesis: none; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 ::selection { color: var(--text); background: var(--accent-soft); }
 a { color: inherit; text-decoration: none; }
 button, input, select { font: inherit; color: inherit; accent-color: var(--accent); caret-color: var(--accent); }
@@ -240,7 +240,9 @@ button.text-link { background: none; border: 0; padding: 0; }
 .chart-canvas { position: absolute; inset: 0; }
 .tradingview-host .tradingview-widget-container, .tradingview-host .tradingview-widget-container__widget { width: 100%; height: 100%; }
 .tradingview-widget-copyright { margin: .5rem 0 0; color: var(--muted); font-size: .8125rem; }
-.tradingview-widget-copyright a { color: var(--accent); }
+/* The embed injects its own colors after the page stylesheet. Keep the credit outside the iframe legible. */
+.chart-panel .tradingview-widget-copyright > span { color: var(--muted) !important; }
+.chart-panel .tradingview-widget-copyright a, .chart-panel .tradingview-widget-copyright a .blue-text { color: var(--accent) !important; }
 .dashboard-center .chart-stack, .dashboard-center .chart-stack > section { flex: 1; }
 .dashboard-center .chart-frame { flex: 1; height: auto; min-height: 21rem; }
 .chart-stack [data-state=error] .chart-frame:not(:has(iframe)) { height: 0; min-height: 0; flex: none; }
@@ -270,6 +272,7 @@ td .unit { font-size: 1em; }
 .table-filters { display: grid; grid-template-columns: 1fr .8fr 1.1fr 1.25fr 1.25fr 1.65fr .9fr; gap: .75rem; margin-bottom: 1.25rem; }
 .table-filters label { display: grid; gap: .25rem; color: var(--muted); font-size: .8125rem; min-width: 0; }
 .table-filters :is(select, input) { width: 100%; color: var(--text); padding-inline: .5rem; }
+.table-filters input[aria-invalid=true] { border-color: var(--danger); }
 .pagination, .pagination > div { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .pagination { margin-top: 1rem; color: var(--muted); justify-content: space-between; font-size: .8125rem; }
 .pagination .button { color: var(--text); }
@@ -289,6 +292,7 @@ td .unit { font-size: 1em; }
 .signal-list > div { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: .5rem; padding-block: .75rem; }
 .signal-list > div + div { border-top: 1px solid var(--line); }
 .signal-list dd { font-weight: 600; }
+.signal-list .signal-id { display: block; color: var(--muted); font-weight: 400; font-size: .8125rem; }
 .event-timeline { list-style: none; margin: 0; padding: 0; }
 .event-timeline li { display: flex; gap: 1rem; position: relative; align-items: flex-start; padding-bottom: 1.25rem; }
 .event-timeline li:last-child { padding-bottom: 0; }

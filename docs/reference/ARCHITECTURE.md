@@ -35,3 +35,5 @@ App Router, strict TypeScript와 `@/*` 경로를 사용한다. `/dashboard/*`는
 | 금액과 손익 | 공통 `ProfitLoss` 컴포넌트로 이익은 빨강과 +, 손실은 파랑과 −, 0·미제공은 중립색으로 표시한다. |
 
 색상, 여백과 모바일 배치는 [globals.css](../../src/app/globals.css)에서 관리한다. 밝은 테마는 흰 바깥 배경·연회색 본문·흰 카드와 청보라 강조색, 어두운 테마는 차콜 배경을 사용한다. 색상 참고 사이트는 [세이브티커](https://www.saveticker.com/news)와 [네이버 증권](https://stock.naver.com/)이다. Noto Sans KR은 `next/font/local`로 제공하며 [폰트와 OFL](../../src/app/fonts/)을 함께 보관한다.
+
+한글 완성형 2,350자와 영문·숫자·기호를 담은 WOFF2를 먼저 사용한다. 포함되지 않은 문자는 원본 TTF로 표시한다. 원본이나 포함 범위를 변경할 때만 별도 Python 환경에 `fonttools==4.60.2`와 `brotli==1.2.0`을 설치하고 저장소 루트에서 [`python3 scripts/subset-font.py`](../../scripts/subset-font.py)를 실행한다. 웹 빌드에는 저장소의 WOFF2를 사용한다.

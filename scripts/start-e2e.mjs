@@ -11,7 +11,7 @@ const env = { ...process.env, DATA_ADAPTER: "disabled" };
 let upstream, directory;
 if (process.argv.includes("--engine")) {
   // Test-only HTTPS upstream and Secrets Manager endpoint. No real account or AWS calls.
-  const { mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile, sgovRequestsFile, strategyScenarioFile } = await import("../tests/fixtures.ts");
+  const { mockAt, mockResource, sgovResource, sgovStatusFile, sgovPortfolioFile, sgovRequestsFile, strategyScenarioFile } = await import("../tests/fixtures.ts");
   const sgov = process.argv.includes("--sgov");
   directory = await mkdtemp(join(tmpdir(), "dashboard-e2e-"));
   const key = join(directory, "key.pem"), cert = join(directory, "cert.pem"), config = join(directory, "openssl.cnf");
@@ -38,7 +38,7 @@ if (process.argv.includes("--engine")) {
     if (!sgov && existsSync(strategyScenarioFile)) Object.assign(payload, JSON.parse(await readFile(strategyScenarioFile, "utf8"))[resource]);
     const override = resource === "status" ? sgovStatusFile : resource === "portfolio" ? sgovPortfolioFile : null;
     if (sgov && override && existsSync(override)) Object.assign(payload, JSON.parse(await readFile(override, "utf8")));
-    if (resource === "status") payload.last_check_at = new Date().toISOString();
+    if (resource === "status" && payload.last_check_at === mockAt) payload.last_check_at = new Date().toISOString();
     response.end(JSON.stringify(payload));
   });
   await new Promise((resolve) => upstream.listen(0, "127.0.0.1", resolve));

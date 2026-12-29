@@ -8,12 +8,12 @@
 
 | 변경 대상 | 계약 | 구현 파일 | 회귀 테스트 |
 |---|---|---|---|
-| 엔진 소개·운영 상태 화면 분리 | [엔진 구조 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/ARCHITECTURE.md) · [조회 계약](API_INTEGRATION.md) | `components/engine-guide.tsx`, `components/health-panel.tsx`, `components/site-header.tsx` | `e2e/dashboard.spec.ts`, `e2e/engine.spec.ts` |
-| 화면 경로·모바일 배치·TradingView 위젯 | [시스템 구성](ARCHITECTURE.md) · [디자인 시스템](../agent/DESIGN.md) | `components/dashboard-view.tsx`, `components/price-chart.tsx`, `app/globals.css` | `e2e/dashboard.spec.ts` |
+| 엔진 소개·운영 상태·마지막 점검 시각 | [엔진 구조 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/ARCHITECTURE.md) · [조회 계약](API_INTEGRATION.md) | `components/engine-guide.tsx`, `components/health-panel.tsx`, `components/engine-freshness.tsx`, `components/site-header.tsx` | `e2e/dashboard.spec.ts`, `e2e/engine.spec.ts`, `e2e/freshness.spec.ts` |
+| 화면 경로·모바일 배치·글꼴·TradingView 위젯 | [시스템 구성](ARCHITECTURE.md) · [디자인 시스템](../agent/DESIGN.md) | `components/dashboard-view.tsx`, `components/price-chart.tsx`, `app/layout.tsx`, `app/globals.css` | `e2e/dashboard.spec.ts`, `e2e/font.spec.ts` |
 | QQQ SMA200·평가 시점·주문 보류 사유 | [조회 계약](API_INTEGRATION.md) | `lib/strategy-reference.ts`, `lib/execution-wait.ts`, `components/strategy-reference.tsx`, `components/health-panel.tsx` | `strategy-reference.test.ts`, `e2e/engine.spec.ts` |
 | 적용 전략·전환 대기·분할 익절 | [전략 버전](API_INTEGRATION.md#전략-버전) | `lib/strategy-reference.ts`, `lib/profit-steps.ts`, `components/strategy-version.tsx`, `components/strategy-panel.tsx` | `strategy-reference.test.ts`, `e2e/engine.spec.ts`, `e2e/sgov.spec.ts` |
 | 익절 수량 예시·백테스트 | [매매 전략](../guides/STRATEGY.md) | `components/strategy-guide.tsx`, `components/strategy-backtest.tsx`, `lib/profit-steps.ts` | `strategy-reference.test.ts`, `e2e/dashboard.spec.ts` |
-| 장부·입고 확인·신호와 주문 연결 | [조회 계약](API_INTEGRATION.md) | `lib/contracts.ts`, `lib/trades.ts`, `components/portfolio-panel.tsx`, `components/dashboard-view.tsx` | `data.test.ts`, `e2e/engine.spec.ts` |
+| 장부·입고 확인·거래 이력·신호와 주문 연결 | [조회 계약](API_INTEGRATION.md) | `lib/contracts.ts`, `lib/trades.ts`, `components/trade-table.tsx`, `components/portfolio-panel.tsx`, `components/dashboard-view.tsx` | `data.test.ts`, `e2e/engine.spec.ts`, `e2e/trades.spec.ts` |
 | 서버 인증·엔진 장애·공개 응답 | [보안 경계](SECURITY.md) | `lib/server/engine.ts`, `lib/server/engine-token.ts`, `lib/contracts.ts`, `app/api/[scope]/[resource]/route.ts` | `adapter.test.ts`, `engine-token.test.ts`, `data.test.ts` |
 | Fargate Task·터널·이미지 교체 | [배포 절차](../deployment/DEPLOYMENT.md) | [deploy/ecs/](../../deploy/ecs/), [검사 스크립트](../../scripts/validate-ecs.mjs), [Dockerfile](../../Dockerfile) | `deployment.test.ts`, [컨테이너 검사](../../.github/scripts/verify-container.sh) |
 
@@ -32,6 +32,8 @@ npm run dev
 ## 검증
 
 [웹 검증 워크플로](../../.github/workflows/verify-dashboard.yml)와 같은 순서로 실행한다. 브라우저 테스트는 앞 단계에서 생성한 standalone 빌드를 사용한다.
+
+이전 엔진의 거래 상세와 점검 시각 테스트는 `engine-ui`에서 같은 테스트용 응답을 사용한다. 프로세스별 조회 제한을 유지하기 위해 `engine`과 별도 프로세스로 실행한다.
 
 | 확인 대상 | 명령 | 확인 범위 |
 |---|---|---|

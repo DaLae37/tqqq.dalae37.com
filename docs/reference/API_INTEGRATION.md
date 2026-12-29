@@ -54,7 +54,7 @@ Dashboard, Strategy, Portfolio는 적용 전략을 표시한다. 설정 전략�
 | `assessment.signals_persisted` | 보류 사유와 검증된 기준선이 있고 값이 `false`면 해당 평가의 참고 기준선임을 표시한다. `true`만으로 신호 수·주문 접수·체결 여부를 판정하지 않는다. |
 | `modules`, `assessment.modules` | 최상위는 현재 상태, `assessment`는 마지막 평가 시점이다. Status는 현재 상태를 우선하고, 최상위에 `parking`이 없으면 `assessment.modules.parking`을 마지막 평가 기준으로 표시한다. |
 | `health`, `api_health_checked_at`, `api_health_checked`, `consecutive_api_failures` | 거래 DB·스키마·메리츠 연결 및 메리츠 실제 점검 시각·여부·연속 실패 횟수. 첫 점검 전·점검 생략과 실패를 구분한다. |
-| `last_check_at`, `last_evaluation_at` | 마지막 엔진 점검 후 120초가 지나면 상단에 ‘마지막 점검 후 2분 경과’를 표시한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
+| `last_check_at`, `last_evaluation_at` | 마지막 엔진 점검 후 120초가 지나면 ‘마지막 점검 후 2분 경과’를 표시한다. 점검 시각이 없거나 120초가 지난 경우 상단과 Status 상세의 신규 주문 가능 여부는 ‘확인 필요’다. 이 표시는 추가 조회 없이 갱신한다. 전략 평가와 웹 조회 시각을 각각 표시한다. |
 
 모듈은 `idle`, `ready`, `blocked`, `error` 상태를 갖는다. Status에서 `reason`, `blocked_by`, 마지막 점검·성공 시각과 진단을 확인한다. `health_error_details`는 거래 연결 오류다. `last_worker_error_details`는 마지막 실패 기록으로만 표시한다. `/health/ready`는 읽기 API의 토큰·조회 DB·스키마 점검 결과다. 이 요청의 성공 여부로 다른 조회를 차단하지 않는다.
 
@@ -159,6 +159,7 @@ Dashboard는 `portfolio.deposit_cash`를 표시한다. 장부에 값이 없고 `
 - **주문 식별자**. 상세 URL의 ID를 먼저 정확히 일치하는 주문과 비교하고, 없을 때만 URL 인코딩을 한 번 해석한다. 외부 주문 ID의 `:`와 `%3A`를 지원한다.
 - **체결**. `FILL`은 `trade_id`·`broker_execution_id`로 중복을 제거하고 개별 `fill_quantity`를 사용한다. 누적 체결량을 다시 합산하지 않는다. 거래 시각은 Asia/Seoul 또는 America/New_York로 표시한다. 기간 필터는 선택 시간대의 주문 생성일 기준이다.
 - **외부 거래**. `EXTERNAL_BUY`·`EXTERNAL_SELL`은 같은 계좌의 확인된 외부 체결이다. `fee_source=CONFIGURED_RATE`면 외부 체결 비용을 설정으로 계산했음을 표시한다. `BROKER`는 증권사 비용 출처이며 구버전의 출처 생략을 허용한다.
+- **외부 거래 시각**. `created_at`은 원장 기록 시각이며 기간 필터와 정렬에 사용한다. 외부 주문의 `ORDER_CREATED`는 첫 체결 시각을, `FILL`은 각 체결 시각을 `occurred_at`으로 받는다. 외부 거래의 연결 기록과 상태는 전략 신호와 구분한다.
 - **SGOV 주문**. `SGOV_BUY`·`SGOV_SELL`은 파킹 매수·매도다. 같은 종목의 `EXTERNAL_BUY`·`EXTERNAL_SELL`은 외부 거래로 유지한다.
 - **미확정 상태**. `UNKNOWN`은 결과 미확정, `CANCEL_PENDING`은 취소 요청 중, `CANCELLED`는 취소 완료다.
 

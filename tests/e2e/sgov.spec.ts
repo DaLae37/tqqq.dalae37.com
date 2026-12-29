@@ -294,11 +294,14 @@ test("SGOV order filters distinguish external trades, parking orders and individ
     await page.getByRole("combobox", { name: "종목", exact: true }).selectOption("SGOV");
     await page.getByRole("combobox", { name: "매매", exact: true }).selectOption(side);
     await expect(page.locator("tbody")).toContainText(`외부 ${label}`);
+    const external = page.locator(".order-table tbody tr").filter({ hasText: `외부 ${label}` }).first().getByRole("link");
+    await expect(external).toHaveAccessibleName(/원장 기록/);
     await page.getByRole("combobox", { name: "상태", exact: true }).selectOption("PARTIALLY_FILLED");
     const row = page.locator("tbody tr").first();
     await expect(row).toContainText(`SGOV 파킹 ${label}`);
     await row.getByRole("link", { name: "상세 ↗" }).click();
     await expect(page.getByRole("heading", { name: `SGOV / ${label}` })).toBeVisible();
+    await expect(page.locator(".signal-section h2")).toHaveText("전략 신호");
     await expect(page.locator(".health-list")).toContainText(`SGOV 파킹 ${label}`);
     await expect(page.getByText("전략 버전", { exact: true }).locator("..").locator("dd")).toHaveText("1.4");
     await expect(page.locator(".health-list")).toContainText("10 / 4주");

@@ -33,6 +33,7 @@ test("engine guide works without a connection and leads to the status page", asy
   await expect(page).toHaveURL("/status");
   for (const path of ["/status", "/health", "/dashboard/health", "/dashboard/status"]) {
     await page.goto(path);
+    await expect(page).toHaveTitle("엔진 상태 — 200TQQQ");
     await expect(page.getByRole("heading", { name: "엔진 상태", exact: true })).toBeVisible();
     await expect(page.locator(".engine-strip")).toHaveCount(1);
     await expect(page.getByRole("navigation").getByRole("link", { name: "Status" })).toHaveAttribute("aria-current", "page");
@@ -91,6 +92,45 @@ test("Market stacks all four official charts in order and follows the site theme
     }
   }
   await expect(page.locator("footer").getByRole("link", { name: "TradingView", exact: true })).toBeVisible();
+});
+
+test("chart credits retain readable contrast after the embed injects its styles", async ({ page }) => {
+  for (const path of ["/", "/market"]) {
+    await page.goto(path);
+    const charts = page.locator('.chart-stack > section[data-state="ready"]');
+    await expect(charts).toHaveCount(path === "/" ? 1 : 4);
+    await page.addStyleTag({ content: `
+      .tradingview-widget-copyright span { color: #b2b5be !important; }
+      .tradingview-widget-copyright .blue-text { color: #2962ff !important; }
+    ` });
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const credits = charts.locator(".tradingview-widget-copyright");
+      await expect(credits).toHaveCount(path === "/" ? 1 : 4);
+      const ratios = await credits.evaluateAll(nodes => {
+        function luminance(color: string) {
+          const [r, g, b] = color.match(/\d+/g)!.map(value => {
+            const channel = Number(value) / 255;
+            return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+          });
+          return .2126 * r + .7152 * g + .0722 * b;
+        }
+        return nodes.flatMap(node => {
+          const background = luminance(getComputedStyle(node.closest(".panel")!).backgroundColor);
+          return [...node.querySelectorAll("span")].map(span => {
+            const text = luminance(getComputedStyle(span).color);
+            return (Math.max(text, background) + .05) / (Math.min(text, background) + .05);
+          });
+        });
+      });
+      expect(ratios).toHaveLength(path === "/" ? 2 : 8);
+      expect(Math.min(...ratios)).toBeGreaterThanOrEqual(4.5);
+      for (const credit of await credits.all()) {
+        await expect(credit).toBeVisible();
+        await expect(credit).toContainText("chart by TradingView");
+      }
+    }
+  }
 });
 
 test("blocked widget offers retry and a source link without synthetic prices", async ({ page }) => {
@@ -206,6 +246,8 @@ for (const width of [1440, 768, 390, 320]) {
     for (const [name, path] of [["Strategy", "/strategy"], ["Backtest", "/backtest"], ["Engine", "/engine"], ["Portfolio", "/portfolio"], ["Trades", "/trades"], ["Market", "/market"], ["Status", "/status"], ["Dashboard", "/"]]) {
       const link = page.getByRole("navigation").getByRole("link", { name, exact: true });
       await link.click(); await expect(page).toHaveURL(path); await expect(link).toHaveAttribute("aria-current", "page");
+      const titles: Record<string, string> = { Backtest: "백테스트", Engine: "거래 엔진", Portfolio: "보유 현황", Trades: "거래 이력", Status: "엔진 상태" };
+      await expect(page).toHaveTitle(name === "Dashboard" ? "200TQQQ" : `${titles[name] ?? name} — 200TQQQ`);
       const descriptions: Record<string, string> = {
         Strategy: "QQQ의 200일 이동평균선을 기준으로 TQQQ를 매매하는 전략입니다.",
         Backtest: "2020.06.01 ~ 2026.12.17 · 1,647거래일 · 모의 투자",

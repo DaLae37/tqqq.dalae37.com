@@ -37,6 +37,7 @@ export const stateLabels: Record<string, string> = {
   ORDER_REJECTED: "주문 거절", FILL: "개별 체결", CANCEL_REQUESTED: "취소 요청", CANCEL_REJECTED: "취소 거절",
   RECONCILED: "주문 상태 대조", MARKET: "시장가", LIMIT: "지정가",
 };
+export function isExternalTrade(reason: string | null | undefined) { return reason === "EXTERNAL_BUY" || reason === "EXTERNAL_SELL"; }
 export function tradeSideLabel(side: string | null | undefined) { return side === "BUY" ? "매수" : side === "SELL" ? "매도" : "확인 불가"; }
 export function tradeSideClass(side: string | null | undefined) { return side === "BUY" ? "side-buy" : side === "SELL" ? "side-sell" : "side-unknown"; }
 export function label(value: string | null | undefined) { return value ? stateLabels[value] ?? value : "확인되지 않음"; }
