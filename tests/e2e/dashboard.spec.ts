@@ -109,6 +109,65 @@ test("public BFF rejects arbitrary resources, URLs, invalid pagination and write
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) expect((await request.fetch("/api/dashboard/orders", { method })).status()).toBe(405);
 });
 
+test("mobile header links fit with enlarged text", async ({ page }) => {
+  await page.goto("/engine");
+  const links = page.locator(".site-header").getByRole("link");
+  await page.evaluate(() => document.fonts.ready);
+  for (const size of [16, 24]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, size);
+    for (const width of [320, 360, 390, 431, 432, 433]) {
+      await page.setViewportSize({ width, height: 844 });
+      const layout = await links.evaluateAll(anchors => {
+        const root = document.documentElement;
+        const outside = anchors.filter(link => {
+          const box = link.getBoundingClientRect();
+          return !box.width || box.left < -.5 || box.right > root.clientWidth + .5 || link.scrollWidth > link.clientWidth + 1;
+        });
+        const rows = new Set(anchors.filter(link => link.closest("nav")).map(link => link.getBoundingClientRect().top));
+        return { links: anchors.length, rows: rows.size, overflow: root.scrollWidth - root.clientWidth, outside: outside.map(link => link.textContent) };
+      });
+      expect(layout, `${width}px with ${size}px text`).toEqual({ links: 11, rows: size === 24 && width <= 432 ? 4 : 2, overflow: 0, outside: [] });
+    }
+  }
+});
+
+// A browser minimum enlarges the text without scaling the rem-based layout.
+for (const minimum of [18, 24]) {
+  test(`header links fit without overlap at a minimum font size of ${minimum}px`, async ({ playwright, baseURL }) => {
+    const browser = await playwright.chromium.launch({ args: [`--blink-settings=minimumFontSize=${minimum}`] });
+    try {
+      const page = await browser.newPage({ baseURL });
+      await page.goto("/engine");
+      await page.evaluate(() => document.fonts.ready);
+      const header = page.locator(".site-header");
+      await expect(header.getByRole("link")).toHaveCount(11);
+      await expect(header.locator(".main-nav a").first()).toHaveCSS("font-size", `${minimum}px`);
+      for (const width of [320, 360, 390, 480, 620, 721, 768, 992, 993, 1200, 1201, 1280, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const layout = await header.evaluate(element => {
+          const viewport = document.documentElement.clientWidth;
+          const outside = [...element.querySelectorAll("a")].filter(link => {
+            const box = link.getBoundingClientRect();
+            return !box.width || box.left < -.5 || box.right > viewport + .5 || link.scrollWidth > link.clientWidth + 1;
+          });
+          // Grid cells can fit while the text painted inside them overlaps.
+          const labels = [...element.querySelectorAll("nav a")].map(link => {
+            const range = document.createRange();
+            range.selectNodeContents(link);
+            return range.getBoundingClientRect();
+          });
+          const overlap = labels.some((box, i) => labels.slice(i + 1).some(other =>
+            box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top));
+          return { overflow: element.scrollWidth - viewport, outside: outside.map(link => link.textContent), overlap };
+        });
+        expect(layout, `header at ${width}px`).toEqual({ overflow: 0, outside: [], overlap: false });
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+}
+
 for (const width of [1440, 768, 390, 320]) {
   test(`public navigation and Light/Dark layout at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
@@ -158,6 +217,7 @@ for (const width of [1440, 768, 390, 320]) {
         Dashboard: "메리츠증권 Open API와 Super365 계좌로 운용하는 TQQQ 자동매매 대시보드입니다.",
       };
       await expect(page.locator(".page-heading > div > p:last-child")).toHaveText(descriptions[name]);
+      await expect(page.locator(".page-heading h1")).toHaveCSS("font-size", width <= 620 ? "24px" : "28px");
       await expect(page.locator(".engine-strip")).toHaveCount(name === "Dashboard" || name === "Status" ? 1 : 0);
       await expect(page.locator(".refresh-controls")).toHaveCount(name === "Backtest" || name === "Engine" || name === "Market" ? 0 : 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -234,3 +294,48 @@ for (const width of [1440, 768, 390, 320]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("mobile navigation, summary and chart shortcuts work without engine data", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "본문 바로가기" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main")).toBeFocused();
+  await expect(page.locator(".summary-card").last()).toBeInViewport();
+  await expect(page.locator(".summary-grid")).not.toContainText("0 USD");
+  await page.goto("/trades");
+  await expect(page.locator(".empty-state")).toContainText("엔진 미연결");
+  await page.goto("/trades/missing");
+  await expect(page.locator(".empty-state")).toContainText("엔진 미연결");
+  await page.goto("/market");
+  await page.getByRole("link", { name: "SGOV", exact: true }).click();
+  await expect(page.locator("#chart-SGOV")).toBeInViewport();
+  await page.goto("/strategy");
+  await page.getByRole("link", { name: "전략 상태 보기" }).click();
+  await expect(page.locator("#strategy-state-title")).toBeInViewport();
+});
+
+test("a delayed chart shows loading, times out and recovers on retry", async ({ page }) => {
+  const start = Date.now();
+  await page.clock.install({ time: start - 60000 });
+  await page.clock.pauseAt(start);
+  await page.route(widgetScript, route => route.fulfill({ contentType: "application/javascript", body: "" }), { times: 1 });
+  await page.goto("/");
+  const chart = page.locator(".chart-stack > section");
+  // Loading markup is server-rendered. The client starts the timeout just before inserting the script.
+  await expect(chart.locator(`script[src="${widgetScript}"]`)).toHaveCount(1);
+  await expect(chart.getByRole("status")).toContainText("불러오고 있습니다");
+  await expect(chart.locator(".tradingview-host")).toHaveAttribute("aria-busy", "true");
+  await page.clock.fastForward(14999);
+  await expect(chart.getByRole("status")).toContainText("불러오고 있습니다");
+  await expect(chart.getByRole("button", { name: "다시 불러오기" })).toHaveCount(0);
+  await page.clock.fastForward(1);
+  await expect(chart.getByRole("status")).toContainText("불러오지 못했습니다");
+  await expect(chart.locator(".tradingview-host")).toHaveAttribute("aria-busy", "false");
+  await page.clock.resume();
+  await chart.getByRole("button", { name: "다시 불러오기" }).click();
+  await expect(chart.getByTitle("QQQ 시세 — TradingView 공식 위젯")).toBeVisible();
+  await expect(chart.locator(".tradingview-host")).toHaveAttribute("aria-busy", "false");
+  await expect(chart.getByRole("status")).toHaveCount(0);
+});

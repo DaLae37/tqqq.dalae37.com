@@ -47,18 +47,19 @@ export function HealthPanel({ data }: { data: Overview }) {
     ["거래 시작 시 마지막 오류", error(status?.last_start_error), diagnostic(status?.last_start_error_details)],
     ["마지막 거래 루프 오류", <span className="muted">{diagnostic(status?.last_worker_error_details)}</span>, "복구 후에도 기록이 남을 수 있음 · 현재 상태는 아래 모듈별로 확인"],
   ];
-  if (wait) rows.push([wait.title, wait.detail, time(status?.last_evaluation_at)]);
+  if (wait) rows.unshift([wait.title, wait.detail, `마지막 전략 평가 (KST) ${time(status?.last_evaluation_at)}`]);
   else rows.push(["마지막 평가의 주문 보류 사유", status?.assessment?.execution_wait_reason === null ? "없음" : "미제공", time(status?.last_evaluation_at)]);
-  return <section className="panel health-panel"><div className="panel-heading"><div><p className="eyebrow">ENGINE HEALTH</p><h2>연결 상태와 실행 상태</h2></div><span className="badge">조회 전용</span></div>
+  return <section className="panel health-panel"><div className="panel-heading"><h2>연결 상태와 실행 상태</h2><span className="badge">조회 전용</span>
+      <a className="text-link" href="#modules">모듈별 상태 보기</a></div>
     <TradingCalendar calendar={status?.trading_calendar} />
-    <p className="notice">‘읽기 API 준비’는 조회에 필요한 토큰과 데이터베이스 점검 결과입니다. 주문이 보류된 경우 ‘신규 주문 가능 여부’와 모듈별 상태를 함께 확인하세요.</p>
-    <dl className="health-list">{rows.map(([name, value, source]) => <div key={name}><dt>{name}</dt><dd>{value}</dd><dd className="muted">{source}</dd></div>)}</dl>
-    <h3 className="small-title">모듈별 현재 상태</h3>
-    {Object.values(modules).some(Boolean) ? <div className="table-scroll" tabIndex={0} role="region" aria-label="모듈별 상태 표"><table><thead><tr><th>모듈</th><th>상태</th><th>대기 조건 / 진단</th><th>마지막 점검 KST</th><th>마지막 성공 KST</th></tr></thead><tbody>{Object.entries(modules).map(([name, module]) => module && <tr key={name}>
+    <p className="footnote">‘읽기 API 준비’는 조회에 필요한 토큰과 데이터베이스 점검 결과입니다. 주문이 보류된 경우 ‘신규 주문 가능 여부’와 모듈별 상태를 함께 확인하세요.</p>
+    <dl className="health-list">{rows.map(([name, value, source]) => <div key={name} className={wait && name === wait.title ? "assessment-wait" : undefined}><dt>{name}</dt><dd>{value}</dd><dd className="muted">{source}</dd></div>)}</dl>
+    <h3 className="small-title" id="modules" tabIndex={-1}>모듈별 현재 상태</h3>
+    {Object.values(modules).some(Boolean) ? <div className="table-scroll" tabIndex={0} role="region" aria-label="모듈별 상태 표"><table className="module-table"><thead><tr><th>모듈</th><th>상태</th><th>대기 조건 / 진단</th><th>마지막 점검 KST</th><th>마지막 성공 KST</th></tr></thead><tbody>{Object.entries(modules).map(([name, module]) => module && <tr key={name}>
       <td>{moduleNames[name as keyof typeof moduleNames]}{name === "parking" && !status?.modules?.parking && <small>마지막 평가 기준</small>}</td>
       <td><StatusBadge tone={moduleTones[module.status]}>{name === "parking" && module.status === "blocked" ? "보류" : moduleStates[module.status]}</StatusBadge></td>
-      <td className="module-diagnostic">{[diagnosticLabel(module.reason), ...module.blocked_by.map((item) => moduleNames[item as keyof typeof moduleNames] ?? diagnosticLabel(item)), module.last_error_details ? diagnostic(module.last_error_details) : null].filter(Boolean).join(" / ") || "없음"}</td>
-      <td>{time(module.last_check_at)}</td><td>{time(module.last_success)}</td>
+      <td className="module-diagnostic" data-label="대기 조건 / 진단">{[diagnosticLabel(module.reason), ...module.blocked_by.map((item) => moduleNames[item as keyof typeof moduleNames] ?? diagnosticLabel(item)), module.last_error_details ? diagnostic(module.last_error_details) : null].filter(Boolean).join(" / ") || "없음"}</td>
+      <td data-label="마지막 점검 KST">{time(module.last_check_at)}</td><td data-label="마지막 성공 KST">{time(module.last_success)}</td>
     </tr>)}</tbody></table></div> : <p className="footnote">모듈별 상태가 제공되지 않았습니다.</p>}
     <p className="footnote">‘마지막 성공’에는 가장 최근에 점검이나 작업에 성공한 시각이 표시됩니다. 지금 정상인지는 ‘상태’ 열에서 확인하세요.</p>
     <DataState result={data.live} name="엔진 HTTP 서버" /><DataState result={data.ready} name="읽기 API 준비" />

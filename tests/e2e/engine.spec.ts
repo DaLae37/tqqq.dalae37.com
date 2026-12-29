@@ -1,6 +1,6 @@
 import { rm, writeFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-import { strategyScenario, strategyScenarioFile } from "../fixtures";
+import { mockResource, strategyScenario, strategyScenarioFile } from "../fixtures";
 
 // Only this test server uses synthetic upstream responses; the app has no mock adapter.
 test("public BFF reads the authenticated engine on the server and strips credentials", async ({ request }) => {
@@ -276,16 +276,35 @@ test("additional orders retain their reason, session and Friday ET date across t
   await page.route("https://s3.tradingview.com/**", route => route.abort());
   const order = { symbol: "TQQQ", side: "BUY", quantity: 7, filled_quantity: 2, reason: "TQQQ_ADD", status: "PARTIALLY_FILLED",
     order_type: "LIMIT", limit_price: "71.25", session: "AFTER_MARKET", created_at: "2026-12-18T23:30:00Z", strategy_version: "1.5" };
+  const { items: [cancelledSell] } = mockResource("orders", 1, 3) as { items: object[] };
+  async function checkOrderSides() {
+    const sides = page.locator(".trade-panel tbody .side");
+    await expect(sides).toHaveText(["확인 불가", "매수", "확인 불가", "매수", "매도"]);
+    await expect(page.locator(".trade-panel .side-buy")).toHaveText(["매수", "매수"]);
+    await expect(page.locator(".trade-panel .side-sell")).toHaveText(["매도"]);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const neutral = await page.locator(".trade-panel table").evaluate(table => getComputedStyle(table).color);
+      const colors = await sides.evaluateAll(cells => cells.map(cell => getComputedStyle(cell).color));
+      const [, buy, , , sell] = colors;
+      expect(new Set([buy, sell, neutral]).size).toBe(3);
+      expect(colors).toEqual([neutral, buy, neutral, buy, sell]);
+    }
+    await page.emulateMedia({ colorScheme: null });
+  }
   try {
     await writeFile(strategyScenarioFile, JSON.stringify({ orders: { items: [
       { ...order, id: "add" },
       { ...order, id: "first", reason: "SMA_BUY", session: "PRE_MARKET", status: "CANCEL_PENDING", created_at: "2026-12-18T13:00:00Z" },
-      { ...order, id: "manual", reason: "EXTERNAL_BUY", session: "REGULAR", status: "FILLED", filled_quantity: 7, created_at: "2026-12-18T15:00:00Z" },
-      { ...order, id: "unknown", reason: "SMA_BUY", status: "UNKNOWN", filled_quantity: 0 },
+      { ...order, id: "manual", side: "buy", reason: "EXTERNAL_BUY", session: "REGULAR", status: "FILLED", filled_quantity: 7, created_at: "2026-12-18T15:00:00Z" },
+      { ...order, id: "unknown", side: "SeLl", reason: "SMA_SELL", status: "UNKNOWN", filled_quantity: 0 },
+      cancelledSell,
     ] } }));
     await page.goto("/");
     await expect(page.locator(".trade-panel")).toContainText("TQQQ 추가 매수");
+    await test.step("Recent orders keep nonstandard sides neutral", checkOrderSides);
     await page.goto("/trades");
+    await test.step("Trade history keeps nonstandard sides neutral", checkOrderSides);
     const rows = page.locator(".trade-panel tbody tr");
     await expect(rows.filter({ hasText: "외부 매수" })).toContainText("정규장");
     await expect(rows.filter({ hasText: "프리마켓" })).toContainText("취소 요청 중");
@@ -304,16 +323,20 @@ test("additional orders retain their reason, session and Friday ET date across t
     await page.goto("/trades/first");
     await expect(page.locator(".notice").first()).toContainText("취소가 확정되기 전");
     await page.goto("/trades/unknown");
+    const heading = page.locator(".order-section h2");
+    await expect(heading).toHaveText("TQQQ / 확인 불가");
+    await expect(heading.locator("span")).toHaveCSS("color", await heading.evaluate(node => getComputedStyle(node).color));
     await expect(page.locator(".notice").first()).toContainText("같은 주문을 다시 보내지 않습니다");
   } finally {
     await rm(strategyScenarioFile, { force: true });
   }
 });
 
-test("Dashboard and Status share the same status fields and space below the strip", async ({ page }) => {
-  await page.route("https://s3.tradingview.com/**", route => route.abort());
-  for (const path of ["/", "/status"]) {
-    await page.goto(path);
+test("Status distinguishes read API readiness from trading module readiness", async ({ page }) => {
+  // Check both strips on the same navigation to stay within the engine read limit.
+  async function checkStatusStrip(path: "/" | "/status") {
+    const original = page.viewportSize()!;
+    await expect(page).toHaveURL(path);
     const strip = page.locator(".engine-strip");
     await expect(strip).not.toContainText("SGOV");
     await expect(strip.locator(".status-badge")).toHaveText(["PAUSE", "비활성"]);
@@ -328,16 +351,17 @@ test("Dashboard and Status share the same status fields and space below the stri
       });
       expect(gap).toBe(20);
     }
+    await page.setViewportSize(original);
   }
-});
 
-test("Status distinguishes read API readiness from trading module readiness", async ({ page }) => {
   await page.route("https://s3.tradingview.com/**", (route) => route.abort());
   await page.goto("/");
+  await test.step("Dashboard status fields and space below the strip", () => checkStatusStrip("/"));
   const reference = page.locator(".strategy-reference");
   await expect(reference).toContainText("기존 주문의 접수·체결 여부 확인 중");
   await expect(reference).toContainText("이 평가의 기준선은 참고용입니다.");
   await page.getByRole("link", { name: "엔진 상태 상세 ↗" }).click();
+  await test.step("Status shares the Dashboard fields and space below the strip", () => checkStatusStrip("/status"));
   await expect(page.locator(".engine-strip > .status-badge")).toHaveText("PAUSE");
   const calendar = page.getByRole("region", { name: "거래 캘린더" });
   await expect(calendar.locator(".status-badge")).toHaveText("확인 불가");
@@ -370,6 +394,45 @@ test("Status distinguishes read API readiness from trading module readiness", as
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: `test-results/engine-status-${width}-${colorScheme}.png`, fullPage: true });
     }
+  }
+});
+
+test("the selected order status stays visible when refresh removes the last matching order", async ({ page }) => {
+  await page.clock.install();
+  const { items } = mockResource("orders", 4) as { items: { status: string }[] };
+  const remaining = items.filter(order => order.status !== "PARTIALLY_FILLED");
+  const setOrders = (orders: typeof items) => writeFile(strategyScenarioFile, JSON.stringify({ orders: { items: orders } }));
+  const status = page.getByRole("combobox", { name: "상태", exact: true });
+  const rows = page.locator(".trade-panel tbody tr");
+  const refresh = page.getByRole("button", { name: /새로고침/ });
+  try {
+    await setOrders(items);
+    await page.goto("/trades");
+    await status.selectOption("PARTIALLY_FILLED");
+    await expect(rows).toHaveCount(1);
+    await setOrders(remaining);
+    await refresh.click();
+    await expect(rows).toHaveCount(0);
+    await expect(page.getByText("조건에 맞는 거래가 없습니다")).toBeVisible();
+    await expect(status).toHaveValue("PARTIALLY_FILLED");
+    await expect(status.locator("option:checked")).toHaveText("부분 체결");
+
+    await page.getByRole("checkbox", { name: "60초 자동 갱신" }).check();
+    await setOrders(items);
+    await page.clock.fastForward(60000);
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText("부분 체결");
+    await expect(status.locator('option[value="PARTIALLY_FILLED"]')).toHaveCount(1);
+    await setOrders(remaining);
+    await page.clock.fastForward(60000);
+    await expect(rows).toHaveCount(0);
+    await expect(status).toHaveValue("PARTIALLY_FILLED");
+    await page.getByRole("button", { name: "필터 초기화" }).click();
+    await expect(status.locator("option:checked")).toHaveText("전체 상태");
+    await expect(status.locator('option[value="PARTIALLY_FILLED"]')).toHaveCount(0);
+    await expect(rows).toHaveCount(remaining.length);
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
   }
 });
 
@@ -413,6 +476,12 @@ test("rejected orders show review only when the linked signal confirms it", asyn
   await expect(page.getByText("연결 신호", { exact: true }).locator("..")).toContainText("demo-signal-18");
   const signalState = page.getByText("신호 상태", { exact: true }).locator("..");
   await expect(signalState).toContainText("검토 필요");
+  const original = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 844 });
+  await expect(page.locator(".order-section")).toContainText("주문 거절");
+  await expect(page.locator(".signal-section")).toContainText("검토 필요");
+  await expect(page.locator(".signal-section")).not.toContainText("주문 거절");
+  await page.setViewportSize(original);
   await expect(page.getByText(/엔진이 주문 재전송을 보류/)).toBeVisible();
 
   await page.goto("/trades/demo-order-13");
@@ -424,4 +493,16 @@ test("rejected orders show review only when the linked signal confirms it", asyn
 test("empty trade filters remain explicit", async ({ page }) => {
   await page.goto("/trades"); await page.getByLabel("시작일", { exact: true }).fill("2099-01-01");
   await expect(page.getByText("조건에 맞는 거래가 없습니다")).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  const reset = page.getByRole("button", { name: "필터 초기화" });
+  await reset.click();
+  await expect(reset).toBeDisabled();
+  await page.getByLabel("시간 기준").selectOption("America/New_York");
+  await page.getByLabel("시작일").fill("2099-01-01");
+  await expect(page.getByText("조건에 맞는 거래가 없습니다")).toBeVisible();
+  await reset.click();
+  await expect(page.getByLabel("시작일")).toHaveValue("");
+  await expect(page.getByLabel("시간 기준")).toHaveValue("Asia/Seoul");
+  await expect(page.locator("tbody tr")).toHaveCount(10);
+  await expect(reset).toBeDisabled();
 });

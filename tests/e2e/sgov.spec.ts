@@ -1,6 +1,52 @@
 import { readFile, rm, writeFile } from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { sgovPortfolioFile, sgovRequestsFile, sgovResource, sgovStatusFile } from "../fixtures";
+
+// Reuse each loaded response so viewport checks do not consume extra engine reads.
+async function checkTableLayout(page: Page, selector: string) {
+  const original = page.viewportSize()!;
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const path = new URL(page.url()).pathname;
+  const table = page.locator(selector);
+  const columns = selector === ".positions-table" ? ["종목", "장부 수량", "매입 기준", "평가금액", "평가손익"]
+    : selector === ".fills-table" ? ["체결 시각 KST", "체결 수량", "체결 단가", "비용", "체결 ID"] : null;
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  if (columns) await expect(table.locator("thead th")).toHaveText(columns);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 380, 381, 390, 620, 621, 720, 721, 844, 992, 993, 1200, 1201, 1440]) {
+    await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
+    const layout = await page.evaluate(() => {
+      const root = document.documentElement;
+      const outside = [...document.querySelectorAll(".table-scroll, tbody td, .table-filters label, .main-nav a, .site-footer a")].filter(element => {
+        const box = element.getBoundingClientRect();
+        return box.left < -.5 || box.right > root.clientWidth + .5 || element.scrollWidth > element.clientWidth + 1;
+      });
+      return { overflow: root.scrollWidth - root.clientWidth, outside: outside.map(element => element.outerHTML.slice(0, 100)) };
+    });
+    expect(layout, `${path} at ${width}px`).toEqual({ overflow: 0, outside: [] });
+    if (width <= 720 && columns) {
+      // The position symbol is the row heading. Every other value needs its column label.
+      const expected = columns.map((label, index) => selector === ".positions-table" && index === 0
+        ? null : { label, content: JSON.stringify(label), visible: true, labelAlign: "left", valueAlign: "right" });
+      const rows = await table.locator("tbody tr").evaluateAll(rows => rows.map(row =>
+        Array.from(row.querySelectorAll("td"), cell => {
+          if (!cell.hasAttribute("data-label")) return null;
+          const before = getComputedStyle(cell, "::before");
+          return {
+            // Chromium includes the empty alternative text after the generated string.
+            label: cell.getAttribute("data-label"), content: before.content.replace(/ \/ ""$/, ""),
+            visible: cell.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+              before.display !== "none" && before.visibility === "visible" && Number(before.opacity) > 0,
+            labelAlign: before.textAlign, valueAlign: getComputedStyle(cell).textAlign,
+          };
+        })));
+      expect(rows.length, `${path} at ${width}px`).toBeGreaterThan(0);
+      for (const [index, row] of rows.entries()) expect(row, `${path} at ${width}px, row ${index + 1}`).toEqual(expected);
+    }
+  }
+  await page.setViewportSize(original);
+  await page.emulateMedia({ reducedMotion: null });
+}
 
 test("each page requests only the engine resources used by its content", async ({ request }) => {
   async function check(path: string, expected: string[]) {
@@ -140,6 +186,7 @@ test("SGOV-only holdings separate parked shares and settled cash without countin
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/sgov-portfolio-${width}.png`, fullPage: true });
   }
+  await checkTableLayout(page, ".positions-table");
 });
 
 test("both pages follow the engine's realized P&L state across settlement and refresh", async ({ page }) => {
@@ -222,6 +269,7 @@ test("a parking quote failure does not override the reported mode or order readi
   await expect(parking).toContainText("SGOV 매수·매도 호가 조회");
   await expect(parking).toContainText("dependency_timeout");
   await expect(parking.getByRole("cell").last()).toContainText("05:45:00");
+  await checkTableLayout(page, ".module-table");
   await page.goto("/strategy");
   await expect(page.locator(".engine-strip")).toHaveCount(0);
   await expect(page.locator(".strategy-panel .strip-version b")).toHaveText("v1.4");
@@ -242,6 +290,7 @@ test("a 1.4 engine keeps the original strategy version on earlier orders", async
 test("SGOV order filters distinguish external trades, parking orders and individual partial fills", async ({ page }) => {
   for (const [side, label] of [["BUY", "매수"], ["SELL", "매도"]]) {
     await page.goto("/trades");
+    if (side === "BUY") await checkTableLayout(page, ".order-table");
     await page.getByRole("combobox", { name: "종목", exact: true }).selectOption("SGOV");
     await page.getByRole("combobox", { name: "매매", exact: true }).selectOption(side);
     await expect(page.locator("tbody")).toContainText(`외부 ${label}`);
@@ -256,5 +305,6 @@ test("SGOV order filters distinguish external trades, parking orders and individ
     await expect(page.locator("tbody tr")).toContainText("4주");
     await expect(page.locator("tbody tr")).toContainText("100.1 USD");
     await expect(page.locator(".event-timeline")).toContainText("부분 체결");
+    if (side === "BUY") await checkTableLayout(page, ".fills-table");
   }
 });

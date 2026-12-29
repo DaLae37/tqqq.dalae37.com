@@ -38,4 +38,5 @@ export const stateLabels: Record<string, string> = {
   RECONCILED: "주문 상태 대조", MARKET: "시장가", LIMIT: "지정가",
 };
 export function tradeSideLabel(side: string | null | undefined) { return side === "BUY" ? "매수" : side === "SELL" ? "매도" : "확인 불가"; }
+export function tradeSideClass(side: string | null | undefined) { return side === "BUY" ? "side-buy" : side === "SELL" ? "side-sell" : "side-unknown"; }
 export function label(value: string | null | undefined) { return value ? stateLabels[value] ?? value : "확인되지 않음"; }

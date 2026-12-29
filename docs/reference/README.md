@@ -9,13 +9,13 @@
 | 변경 대상 | 계약 | 구현 파일 | 회귀 테스트 |
 |---|---|---|---|
 | 엔진 소개·운영 상태 화면 분리 | [엔진 구조 (private)](https://github.com/DaLae37/tqqq.dalae37.com-engine/blob/main/docs/reference/ARCHITECTURE.md) · [조회 계약](API_INTEGRATION.md) | `components/engine-guide.tsx`, `components/health-panel.tsx`, `components/site-header.tsx` | `e2e/dashboard.spec.ts`, `e2e/engine.spec.ts` |
-| 화면 경로·모바일 배치·TradingView 위젯 | [시스템 구성](ARCHITECTURE.md) | `components/dashboard-view.tsx`, `components/price-chart.tsx`, `app/globals.css` | `e2e/dashboard.spec.ts` |
+| 화면 경로·모바일 배치·TradingView 위젯 | [시스템 구성](ARCHITECTURE.md) · [디자인 시스템](../agent/DESIGN.md) | `components/dashboard-view.tsx`, `components/price-chart.tsx`, `app/globals.css` | `e2e/dashboard.spec.ts` |
 | QQQ SMA200·평가 시점·주문 보류 사유 | [조회 계약](API_INTEGRATION.md) | `lib/strategy-reference.ts`, `lib/execution-wait.ts`, `components/strategy-reference.tsx`, `components/health-panel.tsx` | `strategy-reference.test.ts`, `e2e/engine.spec.ts` |
 | 적용 전략·전환 대기·분할 익절 | [전략 버전](API_INTEGRATION.md#전략-버전) | `lib/strategy-reference.ts`, `lib/profit-steps.ts`, `components/strategy-version.tsx`, `components/strategy-panel.tsx` | `strategy-reference.test.ts`, `e2e/engine.spec.ts`, `e2e/sgov.spec.ts` |
 | 익절 수량 예시·백테스트 | [매매 전략](../guides/STRATEGY.md) | `components/strategy-guide.tsx`, `components/strategy-backtest.tsx`, `lib/profit-steps.ts` | `strategy-reference.test.ts`, `e2e/dashboard.spec.ts` |
 | 장부·입고 확인·신호와 주문 연결 | [조회 계약](API_INTEGRATION.md) | `lib/contracts.ts`, `lib/trades.ts`, `components/portfolio-panel.tsx`, `components/dashboard-view.tsx` | `data.test.ts`, `e2e/engine.spec.ts` |
 | 서버 인증·엔진 장애·공개 응답 | [보안 경계](SECURITY.md) | `lib/server/engine.ts`, `lib/server/engine-token.ts`, `lib/contracts.ts`, `app/api/[scope]/[resource]/route.ts` | `adapter.test.ts`, `engine-token.test.ts`, `data.test.ts` |
-| Fargate Task·터널·이미지 교체 | [배포 절차](../guides/DEPLOYMENT.md) | [deploy/ecs/](../../deploy/ecs/), [검사 스크립트](../../scripts/validate-ecs.mjs), [Dockerfile](../../Dockerfile) | `deployment.test.ts`, [컨테이너 검사](../../.github/scripts/verify-container.sh) |
+| Fargate Task·터널·이미지 교체 | [배포 절차](../deployment/DEPLOYMENT.md) | [deploy/ecs/](../../deploy/ecs/), [검사 스크립트](../../scripts/validate-ecs.mjs), [Dockerfile](../../Dockerfile) | `deployment.test.ts`, [컨테이너 검사](../../.github/scripts/verify-container.sh) |
 
 ## 로컬 실행
 
@@ -41,4 +41,4 @@ npm run dev
 | 클라이언트 번들 | `node scripts/verify-client-bundle.mjs` | 빌드된 클라이언트 자산에 서버 설정·테스트 비밀값 표식이 포함됐는지 검사 |
 | 이미지 | `docker build -t tqqq-dashboard .` | Dockerfile의 타입 검사·단위 테스트·빌드. CI는 플랫폼별 아키텍처, 비루트 사용자와 웹 생존 응답도 검사 |
 
-운영 환경의 DNS·IAM, Cloudflare 연결, 실제 엔진과 메리츠 계좌 응답은 배포 후 확인한다. [배포 후 확인](../guides/DEPLOYMENT.md#배포-후-확인)
+운영 환경의 DNS·IAM, Cloudflare 연결, 실제 엔진과 메리츠 계좌 응답은 배포 후 확인한다. [배포 후 확인](../deployment/DEPLOYMENT.md#배포-후-확인)

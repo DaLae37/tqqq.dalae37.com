@@ -3,7 +3,8 @@ import type { Overview } from "@/lib/contracts";
 import { sgovCashWait } from "@/lib/execution-wait";
 import { money, readFailure, time } from "@/lib/format";
 import { DataState } from "@/components/data-state";
-import { ProfitLoss } from "@/components/profit-loss";
+import Link from "next/link";
+import { Amount, ProfitLoss } from "@/components/profit-loss";
 
 export function SummaryCards({ data, compact = false }: { data: Overview; compact?: boolean }) {
   const portfolio = data.portfolio.data?.portfolio;
@@ -16,16 +17,21 @@ export function SummaryCards({ data, compact = false }: { data: Overview; compac
   const totalWait = realized == null ? realizedWait : unrealized == null ? valuationWait : "기준 시각 불일치";
   return <>
     <div className="summary-grid">
-      <article className="summary-card"><span className="card-label">총 평가자산</span><strong>{portfolioError ?? money(snapshot?.equity)}</strong>
-        <small className="summary-detail">실제 예수금 {portfolioError ?? money(snapshot?.settled_cash)}</small>{snapshot?.at && <small>계좌 확인 {time(snapshot.at)} KST</small>}</article>
-      <article className="summary-card"><span className="card-label">평가손익</span><strong>{unrealized == null ? valuationWait : <ProfitLoss value={unrealized} />}</strong>
-        <small className="summary-detail">보유 종목의 미실현손익 합계</small>{observedAt && <small>잔고 확인 {time(observedAt)} KST</small>}</article>
-      <article className="summary-card"><span className="card-label">실현손익</span><strong>{realized == null ? realizedWait : <ProfitLoss value={realized} />}</strong>
-        <small className="summary-detail">매도 체결 기준 누적 손익</small>{report?.as_of && <small>집계 기준 {time(report.as_of)} KST</small>}</article>
-      <article className="summary-card"><span className="card-label">총 매매손익</span><strong>{total == null ? totalWait : <ProfitLoss value={total} />}</strong>
+      <article className="summary-card"><span className="card-label">총 평가자산</span><strong className={portfolioError || snapshot?.equity == null ? "muted-value" : undefined}>{portfolioError ?? <Amount value={snapshot?.equity} />}</strong>
+        <small className="summary-detail">실제 예수금 {portfolioError ?? money(snapshot?.settled_cash)}</small>{snapshot?.at && <small>계좌 확인 <time dateTime={snapshot.at}>{time(snapshot.at)} KST</time></small>}</article>
+      <article className="summary-card"><span className="card-label">평가손익</span><strong className={unrealized == null ? "muted-value" : undefined}>{unrealized == null ? valuationWait : <ProfitLoss value={unrealized} />}</strong>
+        <small className="summary-detail">보유 종목의 미실현손익 합계</small>{observedAt && <small>잔고 확인 <time dateTime={observedAt}>{time(observedAt)} KST</time></small>}</article>
+      <article className="summary-card"><span className="card-label">실현손익</span><strong className={realized == null ? "muted-value" : undefined}>{realized == null ? realizedWait : <ProfitLoss value={realized} />}</strong>
+        <small className="summary-detail">매도 체결 기준 누적 손익</small>{report?.as_of && <small>집계 기준 <time dateTime={report.as_of}>{time(report.as_of)} KST</time></small>}</article>
+      <article className="summary-card"><span className="card-label">총 매매손익</span><strong className={total == null ? "muted-value" : undefined}>{total == null ? totalWait : <ProfitLoss value={total} />}</strong>
         <small className="summary-detail">평가손익 + 실현손익</small></article>
     </div>
-    <div className="source-row"><DataState result={data.portfolio} name="자산" />{!compact && (data.annual.data || (portfolio && data.annual.error)) && <DataState result={data.annual} name="연도별 실현손익" />}</div>
+    <div className="source-row">
+      <DataState result={data.portfolio} name="자산" />
+      {!compact && data.status.error && data.status.error !== data.portfolio.error && <DataState result={data.status} name="엔진 상태" />}
+      {!compact && (data.annual.data || (portfolio && data.annual.error)) && <DataState result={data.annual} name="연도별 실현손익" />}
+      {compact && <Link className="text-link" href="/portfolio">자산 및 손익 상세 ↗</Link>}
+    </div>
     {!compact && pending && <p className="notice">{pending}</p>}
   </>;
 }

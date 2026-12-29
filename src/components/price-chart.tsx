@@ -47,11 +47,13 @@ function SymbolChart({ symbol, preview, theme }: { symbol: keyof typeof symbols;
     container.append(widget, script); target.replaceChildren(container);
     return () => { disposed = true; observer.disconnect(); window.clearTimeout(timeout); script.onerror = null; target.replaceChildren(); };
   }, [symbol, theme, preview, refresh]);
-  return <section aria-labelledby={`chart-${symbol}`}>
-    <div className="chart-heading"><h3 id={`chart-${symbol}`}>{symbol}</h3><small>{symbols[symbol].description}</small></div>
-    <div ref={host} className="chart-canvas tradingview-host" aria-label={`${symbol} 시세 차트`} />
+  return <section aria-labelledby={`chart-${symbol}`} data-state={state}>
+    <div className="chart-heading"><h3 id={`chart-${symbol}`} tabIndex={-1}>{symbol}</h3><small>{symbols[symbol].description}</small></div>
+    <div className="chart-frame">
+      {state === "loading" && <p className="data-source" role="status">TradingView 위젯을 불러오고 있습니다.</p>}
+      <div ref={host} className="chart-canvas tradingview-host" aria-busy={state === "loading"} aria-label={`${symbol} 시세 차트`} />
+    </div>
     <p className="tradingview-widget-copyright"><a href={`https://www.tradingview.com/symbols/${symbols[symbol].ticker.replace(":", "-")}/`} target="_blank" rel="noreferrer"><span className="blue-text">{symbol} chart</span></a><span> by TradingView</span></p>
-    {state === "loading" && <p className="data-source" role="status">TradingView 위젯을 불러오고 있습니다.</p>}
     {state === "error" && <p className="notice" role="status">TradingView 위젯을 불러오지 못했습니다. 위 링크에서 차트를 확인하거나 <button className="text-link" onClick={() => setRefresh((value) => value + 1)}>다시 불러오기</button>를 선택하세요.</p>}
   </section>;
 }
@@ -66,7 +68,8 @@ export function PriceChart({ preview = false }: { preview?: boolean }) {
   }, []);
   const tickers = preview ? ["QQQ"] as const : Object.keys(symbols) as (keyof typeof symbols)[];
   return <section className="panel chart-panel" aria-labelledby="chart-title">
-    <div className="panel-heading"><div><p className="eyebrow">MARKET</p><h2 id="chart-title">{preview ? "QQQ 일봉과 SMA200" : "종목별 시세 차트"}</h2></div><span className="badge">TradingView</span></div>
+    <div className="panel-heading"><h2 id="chart-title">{preview ? "QQQ 일봉과 SMA200" : "종목별 시세 차트"}</h2>{preview ? <Link className="text-link" href="/market">시세 차트 상세 ↗</Link>
+      : <div className="chart-links">{tickers.map(symbol => <a key={symbol} href={`#chart-${symbol}`}>{symbol}</a>)}</div>}</div>
     <div className="chart-stack">{tickers.map((symbol) => <SymbolChart key={symbol} symbol={symbol} preview={preview} theme={theme} />)}</div>
     <p className="footnote">{preview ? "TradingView 공식 위젯의 SMA200은 장중에도 바뀔 수 있습니다. 엔진은 확정된 정규장 종가로 판단합니다." : "QQQ와 TQQQ 일봉에는 각 종목의 200일 이동평균선을 표시합니다. 엔진은 QQQ의 확정 종가와 SMA200으로 추세를 판단합니다."}</p>
     <p className="footnote">시세 출처와 지연 여부는 각 차트에서 확인하세요. <Link className="text-link" href="/strategy">전략 판단</Link>, <Link className="text-link" href="/trades">실제 체결</Link>, <Link className="text-link" href="/portfolio">보유 자산</Link>은 각 화면에서 확인하세요.</p>

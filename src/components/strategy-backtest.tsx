@@ -18,7 +18,7 @@ const metrics = [
 ];
 
 function ResultsTable({ caption, columns, rows }: { caption: string; columns: string[]; rows: string[][] }) {
-  return <div className="table-scroll"><table className="backtest-table">
+  return <div className="table-scroll"><table className={columns.length >= 4 ? "backtest-table backtest-wide" : "backtest-table"} data-columns={columns.length}>
     <caption>{caption}</caption>
     <thead><tr>{columns.map((name, index) => <th key={name} scope="col" className={index ? "numeric" : ""}>{name}</th>)}</tr></thead>
     <tbody>{rows.map(([label, ...values]) => <tr key={label}>
@@ -38,8 +38,8 @@ function ComparisonBars({ metric }: { metric: "final" | "drawdown" }) {
     <figcaption>{assets ? "최종 평가자산" : "최대 낙폭 (MDD)"}</figcaption>
     {investments.map(item => <div key={item.name} className="backtest-bar">
       <span>{item.name}</span>
-      <svg width="100%" height="10" aria-hidden="true">
-        <rect width={`${Math.abs(item[metric]) / scale * 100}%`} height="10" rx="3" fill="currentColor" />
+      <svg width="100%" height="12" aria-hidden="true">
+        <rect width={`${Math.abs(item[metric]) / scale * 100}%`} height="12" rx="2" fill="currentColor" />
       </svg>
       <strong>{assets ? usd.format(item.final) : drawdownLabel(item.drawdown)}</strong>
     </div>)}
@@ -48,7 +48,7 @@ function ComparisonBars({ metric }: { metric: "final" | "drawdown" }) {
 
 export function StrategyBacktest() {
   return <article className="dashboard-page backtest">
-    <header className="page-heading"><div><p className="eyebrow">BACKTEST</p><h1>200TQQQ 전략 1.5 백테스트</h1>
+    <header className="page-heading"><div><h1>200TQQQ 전략 1.5 백테스트</h1>
       <p>2020.06.01 ~ 2026.12.17 · 1,647거래일 · 모의 투자</p></div>
       <Link className="button" href="/strategy">전략 설명 보기 →</Link>
     </header>
@@ -61,6 +61,9 @@ export function StrategyBacktest() {
     <div className="page-sections strategy-guide">
       <section className="panel">
         <div className="panel-heading"><h2>장기 보유와 비교</h2><span className="badge">초기 투자금 $750</span></div>
+        <nav className="report-index" aria-label="백테스트 바로가기">
+          <a href="#annual">연도별 수익률</a><a href="#simulation">모의 거래</a><a href="#conditions">전략별 비교</a><a href="#period">시작 시점</a><a href="#limits">백테스트의 한계</a>
+        </nav>
         <p>거래 엔진의 전략 1.5를 미국 시장의 과거 시세에 적용했습니다. 같은 날 750달러로 TQQQ, QQQ, SPYM 중 한 종목을 매수해 끝까지 보유한 경우와 비교했습니다.</p>
         <div className="backtest-charts"><ComparisonBars metric="final" /><ComparisonBars metric="drawdown" /></div>
         <p className="footnote">최대 낙폭은 일별 평가자산이 이전 고점에서 가장 크게 하락한 비율입니다. 막대가 짧을수록 낙폭이 작습니다.</p>
@@ -81,7 +84,7 @@ export function StrategyBacktest() {
           </ul>
         </details>
       </section>
-      <section className="panel">
+      <section className="panel" id="annual">
         <div className="panel-heading"><h2>연도별 수익률</h2></div>
         <ResultsTable caption="연도별 등락과 200TQQQ 평가자산" columns={["연도", "200TQQQ", "TQQQ 장기 보유", "QQQ 장기 보유", "전략 평가자산"]} rows={[
           ["2020년", "+95.42%", "+119.57%", "+32.95%", "$1,465.65"],
@@ -96,7 +99,7 @@ export function StrategyBacktest() {
         <p>2022년 1월 21일에 SMA 매도 신호로 TQQQ를 전량 매도했습니다. 그해 200TQQQ는 9.09%, TQQQ 장기 보유는 78.80% 하락했습니다.</p>
         <p>2023년에는 TQQQ 장기 보유 수익률이 192.40%였습니다. 1월 30일에 다시 매수하고 상승 중에 일부를 익절한 200TQQQ의 수익률은 78.95%였습니다.</p>
       </section>
-      <section className="panel">
+      <section className="panel" id="simulation">
         <div className="panel-heading"><h2>모의 거래 내역</h2><span className="badge">총 50회 체결</span></div>
         <ResultsTable caption="TQQQ 매매 사이클" columns={["매수일", "전량 매도일", "최초 매수 수량", "분할 익절"]} rows={[
           ["2020.06.01", "2022.01.21", "8주", "4회"],
@@ -121,7 +124,7 @@ export function StrategyBacktest() {
         </div>
         <p>누적 매매 수수료는 <strong>$22.77</strong>, 분배금은 <strong>$226.30</strong>입니다. 익절로 회수한 원금으로 적립한 SPYM 41주의 평가금액은 초기 투자금의 약 4.61배입니다.</p>
       </section>
-      <section className="panel">
+      <section className="panel" id="conditions">
         <div className="panel-heading"><h2>전략 기능별 영향</h2></div>
         <p>초기 투자금과 기간을 고정하고 한 번에 한 가지 조건만 바꿨습니다.</p>
         <ResultsTable caption="조건별 성과" columns={["적용 조건", "최종 자산", "연복리 수익률", "최대 낙폭"]} rows={[
@@ -133,7 +136,7 @@ export function StrategyBacktest() {
         ]} />
         <p>분할 익절과 SPYM 적립을 빼면 최종 자산이 가장 많았지만, 고점에서 최대 41.18% 하락했습니다. SGOV 매도 후 TQQQ 매수가 하루 늦어진 경우에는 최종 자산이 $5,261.11로 줄었습니다.</p>
       </section>
-      <section className="panel">
+      <section className="panel" id="period">
         <div className="panel-heading"><h2>투자 시작 시점에 따른 차이</h2></div>
         <p>각 시작일에 750달러로 새로 투자해 2026년 12월 17일까지 운용했습니다. 시작일에 따라 투자 기간도 다릅니다.</p>
         <ResultsTable caption="시작일별 누적 수익률과 최대 낙폭" columns={["투자 시작일", "200TQQQ", "TQQQ 장기 보유", "전략 최대 낙폭"]} rows={[
@@ -156,7 +159,7 @@ export function StrategyBacktest() {
         </div>
         <p className="footnote">이웃한 두 구간은 35개월이 겹칩니다. 43개 구간 모두 수익이 났어도 향후 3년간 수익이 날 확률로 해석할 수 없습니다.</p>
       </section>
-      <section className="panel">
+      <section className="panel" id="limits">
         <div className="panel-heading"><h2>백테스트의 한계</h2></div>
         <p>과거 시세로 계산한 모의 결과입니다. 실제 계좌 성과와 다를 수 있으며 미래 수익을 보장하지 않습니다.</p>
         <ul className="strategy-points">

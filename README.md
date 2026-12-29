@@ -17,8 +17,10 @@ Dashboard에서 QQQ 일봉과 SMA200을 보고, 엔진이 마지막으로 확인
 | 확인하려는 내용 | 문서 |
 |---|---|
 | 주문이 보류된 이유, 실제 체결과 손익을 확인하는 방법 | [대시보드 사용 안내](docs/guides/README.md) |
-| 웹 이미지 교체, 터널과 엔진 연결 점검 | [대시보드 배포](docs/guides/DEPLOYMENT.md) |
+| 웹 이미지 교체, 터널과 엔진 연결 점검 | [대시보드 배포](docs/deployment/DEPLOYMENT.md) |
+| GitHub Actions 설정과 ECS 배포 권한 | [Dashboard 자동 배포](docs/deployment/ECS_DEPLOYMENT.md) |
 | 화면별 조회 계약, 구현 파일, 회귀 테스트 | [개발 레퍼런스](docs/reference/README.md) |
+| 화면 구성, 색상, 금액과 수량 표시 기준 | [디자인 시스템](docs/agent/DESIGN.md) |
 
 ## 개발
 

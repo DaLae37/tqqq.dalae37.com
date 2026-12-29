@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Amount } from "@/components/profit-loss";
 import type { Overview } from "@/lib/contracts";
 import { strategyReference, trendSignalLabel } from "@/lib/strategy-reference";
 import { assessmentWait } from "@/lib/execution-wait";
@@ -11,13 +12,13 @@ export function StrategyReference({ data }: { data: Overview }) {
   const deposit = data.portfolio.error || data.portfolio.data?.initialized === false ? null : data.portfolio.data?.portfolio?.deposit_cash;
   const assessed = assessment?.funding?.deposit_cash;
   return <section className="panel strategy-reference" aria-labelledby="strategy-reference-title">
-    <div className="panel-heading"><div><p className="eyebrow">QQQ SMA200 / TQQQ</p><h2 id="strategy-reference-title">200일선 매매 판단</h2></div><Link className="text-link" href="/strategy">전략 상세 ↗</Link></div>
+    <div className="panel-heading"><h2 id="strategy-reference-title">200일선 매매 판단</h2><Link className="text-link" href="/strategy">전략 상세 ↗</Link></div>
     <p className="reference-intro">엔진이 확인한 QQQ 정규장 종가와 200일 이동평균선으로 TQQQ 신규 진입과 전량 매도 조건을 판단합니다.</p>
-    <dl className="reference-grid">
-      <div><dt>QQQ 확정 종가</dt><dd>{money(reference.close)}</dd><small>{reference.day ? `미국 거래일 ${reference.day}` : "미국 정규장 기준"}</small></div>
-      <div><dt>QQQ SMA200</dt><dd>{money(reference.sma)}</dd><small>최근 200거래일 정규장 종가 평균</small></div>
-      <div className="reference-buy"><dt>{reference.source === "signal" ? "신호 당시 TQQQ 신규 진입 기준" : "TQQQ 신규 진입 조건"}</dt><dd>{reference.buy == null ? "제공되지 않음" : <><span className="reference-condition">QQQ 종가 &gt;</span>{" "}<strong>{money(reference.buy)}</strong></>}</dd><small>SMA200 × (1 + 매수 완충 폭{reference.buyBuffer != null && ` ${percent(reference.buyBuffer)}`})</small></div>
-      <div className="reference-sell"><dt>{reference.source === "signal" ? "신호 당시 TQQQ 전량 매도 기준" : "TQQQ 전량 매도 조건"}</dt><dd>{reference.sell == null ? "제공되지 않음" : <><span className="reference-condition">QQQ 종가 &lt;</span>{" "}<strong>{money(reference.sell)}</strong></>}</dd><small>SMA200 × (1 − 매도 완충 폭{reference.sellBuffer != null && ` ${percent(reference.sellBuffer)}`})</small></div>
+    <dl className="reference-grid" data-source={reference.source}>
+      <div><dt>QQQ 확정 종가</dt><dd><Amount value={reference.close} /></dd><small>{reference.day ? `미국 거래일 ${reference.day}` : "미국 정규장 기준"}</small></div>
+      <div><dt>QQQ SMA200</dt><dd><Amount value={reference.sma} /></dd><small>최근 200거래일 정규장 종가 평균</small></div>
+      <div className="reference-buy"><dt>{reference.source === "signal" ? "신호 당시 TQQQ 신규 진입 기준" : "TQQQ 신규 진입 조건"}</dt><dd>{reference.buy == null ? "제공되지 않음" : <><span className="reference-condition">QQQ 종가 &gt;</span>{" "}<strong><Amount value={reference.buy} /></strong></>}</dd><small>SMA200 × (1 + 매수 완충 폭{reference.buyBuffer != null && ` ${percent(reference.buyBuffer)}`})</small></div>
+      <div className="reference-sell"><dt>{reference.source === "signal" ? "신호 당시 TQQQ 전량 매도 기준" : "TQQQ 전량 매도 조건"}</dt><dd>{reference.sell == null ? "제공되지 않음" : <><span className="reference-condition">QQQ 종가 &lt;</span>{" "}<strong><Amount value={reference.sell} /></strong></>}</dd><small>SMA200 × (1 − 매도 완충 폭{reference.sellBuffer != null && ` ${percent(reference.sellBuffer)}`})</small></div>
     </dl>
     {wait && <p className="notice"><strong>{wait.title}</strong> · {wait.href ? <Link className="text-link" href={wait.href}>{wait.detail} ↗</Link> : wait.detail}
       {assessment?.signals_persisted === false && reference.source === "reference" && " · 이 평가의 기준선은 참고용입니다."}</p>}

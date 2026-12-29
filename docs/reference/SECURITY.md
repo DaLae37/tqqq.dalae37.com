@@ -21,7 +21,7 @@
 | 캐시 | 동적 페이지와 BFF 응답에는 `no-store`를 사용한다. Cloudflare와 프록시에서도 데이터 응답을 캐시하지 않는다. |
 | 진단 | `engine_read_failed` 로그에는 허용된 `resource`, `stage`, `code`와 선택적 `http_status`만 기록한다. DNS·연결 거부·타임아웃·Secret 권한·요청 제한·응답 스키마 오류를 구분한다. |
 
-사설 HTTP에서는 Bearer 토큰과 응답이 평문으로 전송된다. 엔진 API는 VPC 내부로 한정하고 Dashboard 보안 그룹에서만 접근하도록 설정한다. Task Role의 전용 read Secret 권한과 Execution Role의 로그 전송·터널 토큰 주입 권한을 구분한다. 고객 관리형 KMS 키로 암호화한 Secret을 읽는 역할에는 해당 키 복호화 권한이 필요할 수 있다. Dashboard에 DB·메리츠 자격 증명이나 자원 관리 권한을 부여하지 않는다. [배포 절차](../guides/DEPLOYMENT.md)
+사설 HTTP에서는 Bearer 토큰과 응답이 평문으로 전송된다. 엔진 API는 VPC 내부로 한정하고 Dashboard 보안 그룹에서만 접근하도록 설정한다. Task Role의 전용 read Secret 권한과 Execution Role의 로그 전송·터널 토큰 주입 권한을 구분한다. 고객 관리형 KMS 키로 암호화한 Secret을 읽는 역할에는 해당 키 복호화 권한이 필요할 수 있다. Dashboard에 DB·메리츠 자격 증명이나 자원 관리 권한을 부여하지 않는다. [배포 절차](../deployment/DEPLOYMENT.md)
 
 ## 브라우저와 로그
 

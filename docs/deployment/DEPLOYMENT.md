@@ -26,7 +26,7 @@ Dashboard와 `cloudflared`는 같은 ECS Fargate Task에서 실행합니다. 엔
 
 ## GitHub Actions로 배포할 때
 
-[Dashboard 자동 배포](../../.github/ECS_DEPLOYMENT.md)에 따라 배포 역할과 대상은 Repository Secrets에 등록합니다. `ECS_DEPLOY_ENABLED`가 `true`이면 최신 `main`의 이미지를 기존 서비스에 배포합니다. `false`이거나 등록하지 않으면 GHCR 이미지 게시와 provenance attestation까지 진행합니다.
+[Dashboard 자동 배포](ECS_DEPLOYMENT.md)에 따라 배포 역할과 대상은 Repository Secrets에 등록합니다. `ECS_DEPLOY_ENABLED`가 `true`이면 최신 `main`의 이미지를 기존 서비스에 배포합니다. `false`이거나 등록하지 않으면 GHCR 이미지 게시와 provenance attestation까지 진행합니다.
 
 ## 웹 이미지를 수동으로 교체할 때
 

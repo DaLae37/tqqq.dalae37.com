@@ -17,7 +17,7 @@ const stack = [
 
 export function EngineGuide() {
   return <article className="dashboard-page engine-guide">
-    <header className="page-heading"><div><p className="eyebrow">ENGINE</p><h1>거래 엔진</h1>
+    <header className="page-heading"><div><h1>거래 엔진</h1>
       <p>메리츠증권 Super365 계좌에서 TQQQ 매매와 SPYM 적립, SGOV 파킹을 처리하는 엔진의 동작 원리입니다.</p></div>
       <Link className="button" href="/status">현재 엔진 상태 보기 →</Link>
     </header>
@@ -26,7 +26,7 @@ export function EngineGuide() {
         <div className="panel-heading"><h2 id="engine-flow-title">시세 확인부터 거래까지 플로우</h2><Link className="text-link" href="/strategy">전략 조건 보기 ↗</Link></div>
         <ol className="engine-flow" role="list">{stages.map((stage, index) => <li key={stage.title}>
           {index > 0 && <span className="flow-arrow" aria-hidden="true">→</span>}
-          <h3>{stage.title}</h3><p>{stage.detail}</p>
+          <h3><span className="flow-step" aria-hidden="true">{index + 1}</span>{stage.title}</h3><p>{stage.detail}</p>
           {stage.branch && <p className="flow-branch">{stage.branch}</p>}
         </li>)}</ol>
       </section>

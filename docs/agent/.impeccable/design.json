@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T14:49:08Z",
+  "title": "Design System: 200TQQQ",
+  "extensions": {
+    "colorMeta": {
+      "accent": {
+        "role": "primary",
+        "displayName": "청보라",
+        "canonical": "#4b4dcc",
+        "tonalRamp": [
+          "#07091d",
+          "#1a1c4f",
+          "#32358b",
+          "#4a4dc3",
+          "#6873df",
+          "#929eea",
+          "#bfc8f3",
+          "#ebeefa"
+        ]
+      },
+      "content-bg": {
+        "role": "background",
+        "displayName": "본문",
+        "canonical": "#f4f5f9",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#242425",
+          "#424244",
+          "#5f6063",
+          "#7f8083",
+          "#a4a4a6",
+          "#cacacc",
+          "#eeeeef"
+        ]
+      },
+      "surface": {
+        "role": "surface",
+        "displayName": "요약·표·차트 영역",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#242424",
+          "#424242",
+          "#606060",
+          "#808080",
+          "#a4a4a4",
+          "#cacaca",
+          "#eeeeee"
+        ]
+      },
+      "text": {
+        "role": "text",
+        "displayName": "기본 글자",
+        "canonical": "#181e30",
+        "tonalRamp": [
+          "#0a0b0f",
+          "#21242d",
+          "#3d4251",
+          "#596074",
+          "#798093",
+          "#9fa4b2",
+          "#c7cad2",
+          "#edeef1"
+        ]
+      },
+      "muted": {
+        "role": "text",
+        "displayName": "보조 설명",
+        "canonical": "#566178",
+        "tonalRamp": [
+          "#090b0f",
+          "#1f242d",
+          "#3b4252",
+          "#566076",
+          "#768095",
+          "#9ea5b3",
+          "#c6cbd3",
+          "#edeef1"
+        ]
+      },
+      "line": {
+        "role": "border",
+        "displayName": "구분선",
+        "canonical": "#dfe3ec",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232427",
+          "#404248",
+          "#5d6068",
+          "#7d8087",
+          "#a2a4a9",
+          "#c9cacd",
+          "#eeeeef"
+        ]
+      },
+      "trade-buy": {
+        "role": "accent",
+        "displayName": "매수·이익",
+        "canonical": "#c2154e",
+        "tonalRamp": [
+          "#1a0307",
+          "#470518",
+          "#7d072f",
+          "#b10f46",
+          "#d14a67",
+          "#e38593",
+          "#f1bac0",
+          "#faeaeb"
+        ]
+      },
+      "trade-sell": {
+        "role": "accent",
+        "displayName": "매도·손실",
+        "canonical": "#1d4ed8",
+        "tonalRamp": [
+          "#03091f",
+          "#091e55",
+          "#153795",
+          "#2251d2",
+          "#4778ed",
+          "#7da3f4",
+          "#b4cbf9",
+          "#e8effc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "화면 제목",
+        "purpose": "화면의 첫 제목에 사용한다."
+      },
+      "title-mobile": {
+        "displayName": "모바일 화면 제목",
+        "purpose": "620px 이하에서 화면의 첫 제목을 24px로 표시한다."
+      },
+      "body": {
+        "displayName": "본문",
+        "purpose": "본문과 표에 사용한다. 숫자 폭은 고정한다."
+      },
+      "summary": {
+        "displayName": "자산·손익 요약",
+        "purpose": "총 평가자산과 평가손익, 실현손익, 총 매매손익을 표시한다."
+      },
+      "reference": {
+        "displayName": "판단 근거",
+        "purpose": "QQQ 확정 종가와 SMA200을 표시한다."
+      },
+      "ticker": {
+        "displayName": "종목 코드",
+        "purpose": "차트 위에 각 종목의 코드를 표시한다."
+      },
+      "section": {
+        "displayName": "영역 제목",
+        "purpose": "표와 차트 등 주요 영역의 제목에 사용한다."
+      },
+      "subheading": {
+        "displayName": "하위 제목",
+        "purpose": "한 영역 안에서 제목을 구분한다."
+      },
+      "navigation": {
+        "displayName": "주 메뉴",
+        "purpose": "현재 화면의 메뉴는 굵기 700으로 표시한다."
+      },
+      "detail": {
+        "displayName": "보조 설명",
+        "purpose": "금액이나 상태에 대한 설명에 사용한다."
+      },
+      "caption": {
+        "displayName": "출처·시각",
+        "purpose": "데이터 출처와 기준 시각을 표시한다."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.23, 1, .32, 1)",
+        "purpose": "새로고침 버튼과 자동 갱신 설정"
+      },
+      {
+        "name": "transform",
+        "value": "160ms",
+        "purpose": "버튼을 누르거나 자동 갱신 설정을 바꿀 때만 160ms 동안 위치나 크기를 조정한다."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "주 메뉴 2열 (Header 너비)",
+        "value": "max(18rem, 37ch)"
+      },
+      {
+        "name": "좁은 모바일",
+        "value": "380px"
+      },
+      {
+        "name": "매수·매도 조건 1열",
+        "value": "620px"
+      },
+      {
+        "name": "거래 캘린더 1열",
+        "value": "640px"
+      },
+      {
+        "name": "주 메뉴 4열",
+        "value": "max(45rem, 68ch)"
+      },
+      {
+        "name": "백테스트 비교 차트 1열",
+        "value": "928px"
+      },
+      {
+        "name": "자산 요약 2열",
+        "value": "992px"
+      },
+      {
+        "name": "판단 근거와 차트 1열",
+        "value": "1040px"
+      },
+      {
+        "name": "거래 캘린더 2열",
+        "value": "1184px"
+      },
+      {
+        "name": "주 메뉴 간격 균등 배치",
+        "value": "max(62rem, 86ch)"
+      },
+      {
+        "name": "주 메뉴 두 번째 줄",
+        "value": "max(75rem, 150ch)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "새로고침",
+      "kind": "button",
+      "description": "조회 중에는 버튼을 비활성화한다.",
+      "html": "<button class=\"ds-button\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10a8 8 0 1 0-1 6M20 4v6h-6\"/></svg>새로고침</button>",
+      "css": ".ds-button { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; box-sizing: border-box; cursor: pointer; min-width: 0; min-height: 2.5rem; max-width: 100%; padding: .5rem .75rem; border: 1px solid var(--control, #858fa5); border-radius: .5rem; color: var(--text, #181e30); background: var(--surface, #fff); font-size: .875rem; line-height: 1.5; display: inline-flex; align-items: center; justify-content: center; gap: .5rem; font-weight: 500; } .ds-button svg { color: var(--accent, #4b4dcc); } .ds-button:disabled { opacity: .5; cursor: default; } .ds-button:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-button:active:not(:disabled) { background: var(--accent-soft, #eeeefd); color: var(--accent, #4b4dcc); } @media (hover: hover) and (pointer: fine) { .ds-button:hover:not(:disabled) { border-color: var(--accent, #4b4dcc); color: var(--accent, #4b4dcc); } } @media (prefers-reduced-motion: no-preference) { .ds-button:not(:focus-visible) { transition: transform 160ms var(--ease-out, cubic-bezier(.23, 1, .32, 1)); } .ds-button:active:not(:focus-visible, :disabled) { transform: scale(.97); } }",
+      "refersTo": "button"
+    },
+    {
+      "name": "필터 초기화",
+      "kind": "button",
+      "description": "주문 및 체결 이력의 조회 조건과 페이지를 초기화한다.",
+      "html": "<button class=\"ds-reset\" type=\"button\">필터 초기화</button>",
+      "css": ".ds-reset { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; min-height: 2rem; background: none; border: 0; padding: 0; color: var(--accent, #4b4dcc); font-size: .8125rem; font-weight: 600; line-height: 1.6; text-underline-offset: .25em; cursor: pointer; } .ds-reset:active { color: var(--accent, #4b4dcc); } .ds-reset:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-reset:disabled { opacity: .5; cursor: default; } @media (hover: hover) and (pointer: fine) { .ds-reset:hover:not(:disabled) { text-decoration: underline; } }"
+    },
+    {
+      "name": "자동 갱신",
+      "kind": "input",
+      "description": "자동 갱신을 선택하면 화면이 보이는 동안 60초마다 조회한다.",
+      "html": "<label class=\"ds-toggle\"><input type=\"checkbox\" name=\"automatic\">60초 자동 갱신</label>",
+      "css": ".ds-toggle { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: .5rem; min-height: 2.5rem; font-size: .8125rem; color: var(--muted, #566178); cursor: pointer; } .ds-toggle input { box-sizing: border-box; appearance: none; margin: 0; width: 2rem; height: 1.125rem; padding: 3px; background: var(--muted, #566178); border-radius: 1rem; cursor: pointer; } .ds-toggle input::before { content: \"\"; display: block; width: .75rem; height: .75rem; border-radius: 50%; background: var(--surface, #fff); } .ds-toggle input:checked { background: var(--accent, #4b4dcc); } .ds-toggle input:checked::before { transform: translateX(.875rem); } .ds-toggle input:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-toggle:active { -webkit-tap-highlight-color: var(--accent-soft, #eeeefd); } @media (hover: hover) and (pointer: fine) { .ds-toggle:hover { color: var(--accent, #4b4dcc); } } @media (prefers-reduced-motion: no-preference) { .ds-toggle input:not(:focus-visible)::before { transition: transform 160ms var(--ease-out, cubic-bezier(.23, 1, .32, 1)); } } @media (forced-colors: active) { .ds-toggle input { appearance: auto; } .ds-toggle input::before { content: none; } }"
+    },
+    {
+      "name": "시간 기준",
+      "kind": "input",
+      "description": "시간 기준을 변경하면 주문 생성일 필터와 표의 시각에 함께 적용한다.",
+      "html": "<label class=\"ds-zone\">시간 기준<select name=\"zone\" autocomplete=\"off\"><option value=\"Asia/Seoul\">한국 (KST)</option><option value=\"America/New_York\">미국 동부 (DST 적용)</option></select></label>",
+      "css": ".ds-zone { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: grid; gap: .25rem; color: var(--muted, #566178); font-size: .8125rem; min-width: 0; line-height: 1.6; } .ds-zone select { font-family: inherit; box-sizing: border-box; cursor: pointer; min-width: 0; min-height: 2.5rem; max-width: 100%; padding: .5rem .75rem; border: 1px solid var(--control, #858fa5); border-radius: .5rem; color: var(--text, #181e30); background: var(--surface, #fff); font-size: .875rem; line-height: 1.5; width: 100%; padding-inline: .5rem; accent-color: var(--accent, #4b4dcc); } .ds-zone select:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-zone select:active { -webkit-tap-highlight-color: var(--accent-soft, #eeeefd); } @media (hover: hover) and (pointer: fine) { .ds-zone select:hover { border-color: var(--accent, #4b4dcc); color: var(--accent, #4b4dcc); } } @media (max-width: 38.75rem) { .ds-zone select { padding-inline: .25rem; font-size: .8125rem; } }"
+    },
+    {
+      "name": "주 메뉴",
+      "kind": "nav",
+      "description": "현재 화면은 청보라색 밑줄로 표시한다. 모바일에서는 현재 화면의 배경색을 바꾼다. 주 메뉴는 4열 2행으로 배치하고 Header 너비가 max(18rem, 37ch) 이하면 2열 4행으로 바꾼다.",
+      "html": "<div class=\"ds-header\"><nav class=\"ds-nav\" aria-label=\"200TQQQ 주 메뉴\"><a href=\"/\" aria-current=\"page\">Dashboard</a><a href=\"/strategy\">Strategy</a><a href=\"/backtest\">Backtest</a><a href=\"/engine\">Engine</a><a href=\"/portfolio\">Portfolio</a><a href=\"/trades\">Trades</a><a href=\"/market\">Market</a><a href=\"/status\">Status</a></nav></div>",
+      "css": ".ds-header { container: ds-header / inline-size; font-size: .875rem; font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), system-ui, sans-serif; } .ds-nav { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-wrap: wrap; justify-content: center; column-gap: clamp(1rem, 1.8vw, 2rem); } .ds-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted, #566178); font-size: .9375rem; font-weight: 500; text-decoration: none; } .ds-nav a[aria-current] { color: var(--accent, #4b4dcc); font-weight: 700; } .ds-nav a[aria-current]::after { content: \"\"; position: absolute; inset: auto 0 -1px; height: 3px; background: currentColor; } .ds-nav a:focus-visible { outline: 2px solid var(--accent, #4b4dcc); outline-offset: 3px; } .ds-nav a:active { -webkit-tap-highlight-color: var(--accent-soft, #eeeefd); } @media (hover: hover) and (pointer: fine) { .ds-nav a:hover { color: var(--accent, #4b4dcc); } } @container ds-header (max-width: max(75rem, 150ch)) { .ds-nav { justify-content: flex-start; column-gap: 1.75rem; } .ds-nav a { min-height: 3rem; } } @container ds-header (max-width: max(62rem, 86ch)) { .ds-nav { gap: 0; justify-content: space-between; } } @container ds-header (max-width: max(45rem, 68ch)) { .ds-nav { display: grid; grid-template-columns: 1.25fr repeat(3, minmax(0, 1fr)); gap: 0; } .ds-nav a { min-height: 2.5rem; font-size: .875rem; } .ds-nav a[aria-current] { background: var(--accent-soft, #eeeefd); border-radius: .375rem; } .ds-nav a[aria-current]::after { content: none; } } @media (max-width: 23.75rem) { .ds-nav a { font-size: .8125rem; } } @container ds-header (max-width: max(18rem, 37ch)) { .ds-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (forced-colors: active) { .ds-nav a[aria-current] { text-decoration: underline; } }"
+    },
+    {
+      "name": "엔진 상태",
+      "kind": "chip",
+      "description": "상태 표시의 점은 텍스트와 같은 색을 사용한다.",
+      "html": "<span class=\"ds-status\"><span aria-hidden=\"true\"></span>상태 확인 불가</span>",
+      "css": ".ds-status { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; width: fit-content; max-width: 100%; padding: .25rem .5rem; border-radius: .375rem; line-height: 1.4; color: var(--muted, #566178); background: var(--subtle, #f6f7fb); font-size: .8125rem; font-weight: 600; gap: .375rem; } .ds-status span { display: inline-block; flex: none; width: .375rem; height: .375rem; border-radius: 50%; background: currentColor; }"
+    },
+    {
+      "name": "자산 요약",
+      "kind": "card",
+      "description": "계좌 평가액과 실제 예수금을 함께 표시한다. 엔진이 연결되지 않으면 미연결로 표시한다.",
+      "html": "<article class=\"ds-summary\"><span>총 평가자산</span><strong>미연결</strong><small>실제 예수금 미연결</small></article>",
+      "css": ".ds-summary { font-family: var(--font-noto-sans-kr, \"Noto Sans KR\"), \"Apple SD Gothic Neo\", \"Malgun Gothic\", system-ui, sans-serif; font-variant-numeric: tabular-nums; min-width: 0; background: var(--surface, #fff); border: 1px solid var(--line, #dfe3ec); border-radius: var(--radius, .75rem); padding: 1.25rem 1.5rem; color: var(--muted, #566178); word-break: keep-all; overflow-wrap: anywhere; line-height: 1.6; } .ds-summary span { display: block; font-size: .875rem; font-weight: 500; } .ds-summary strong { display: block; margin: .375rem 0 .5rem; font-size: 1.625rem; line-height: 1.4; font-weight: 500; } .ds-summary small { display: block; font-size: .8125rem; } @media (max-width: 75rem) { .ds-summary { padding: 1rem; } .ds-summary strong { font-size: 1.375rem; } } @media (max-width: 38.75rem) { .ds-summary { padding: 1rem .75rem; } .ds-summary strong { margin-block: .25rem; font-size: 1.125rem; } .ds-summary small { font-size: .75rem; } } @media (max-width: 23.75rem) { .ds-summary { padding: .75rem .5rem; } }"
+    }
+  ],
+  "narrative": {
+    "northStar": "200TQQQ 화면 구성과 표시 기준",
+    "overview": "Dashboard에서 엔진의 실행 모드와 신규 주문 가능 여부, 계좌 평가액과 손익을 먼저 확인한다. QQQ 확정 종가와 SMA200은 엔진의 마지막 판단 근거다. TradingView 차트는 시세를 확인할 때 사용한다.\n\n전략 신호, 실제 주문과 개별 체결을 구분한다. 각 값이 어느 시점의 기록인지는 금액이나 상태와 같은 영역에 표시한다. [화면별 조회 계약](../reference/API_INTEGRATION.md) · [대시보드 사용 안내](../guides/README.md)",
+    "keyCharacteristics": [
+      "매매 방향과 손익 부호는 색상과 함께 표시한다. 주문의 매매 방향이 `BUY`나 `SELL`로 확인되지 않으면 ‘확인 불가’를 기본 글자색으로 표시한다. 체결 완료는 청보라색, 부분 체결·취소 요청 중·미확정은 황색 계열, 주문 거절은 빨간색을 사용한다. 매도 주문도 체결 상태는 같은 규칙을 따른다.",
+      "본문과 패널은 배경색과 1px 테두리로 구분한다. 손익 요약은 한 영역 안에서 구분선을 사용한다. 긴 표는 머리글 배경과 행 구분선으로 읽는 위치를 표시한다.",
+      "종목·사유는 왼쪽, 금액·수량·수익률은 오른쪽에 맞춘다. 모바일에서는 한 주문 안에서 생성 시각과 주문 상태, 매매 방향, 주문 수량과 체결 수량, 평균 체결가와 상세 링크를 확인한다. 시간 기준을 변경하면 주문 생성일 필터와 표의 시각에 함께 적용한다."
+    ],
+    "rules": [],
+    "dos": [
+      "화면을 변경하면 미연결·기존 엔진·SGOV 지원 엔진에서 같은 항목을 대조한다. [브라우저 테스트](../../tests/e2e/)에서 라이트·다크 테마와 320px 화면을 함께 확인한다."
+    ],
+    "donts": [
+      "제공되지 않은 값은 0으로 채우지 않는다. 추세 신호로 주문 접수나 체결을 추정하지 않는다.",
+      "위젯 시세와 백테스트 수치를 계좌 평가에 사용하지 않는다. 조건식, 금액, 수량과 식별자는 말줄임표로 줄이지 않는다."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "982fd5b5a2de5122dd36ee1a50a8af7be5d8a82b194686979c19ebc901bc283a"
+  }
+}
