@@ -271,7 +271,7 @@ td .unit { font-size: 1em; }
 .trade-panel .panel-heading .text-link { margin-left: auto; }
 .trade-panel thead small { display: inline; }
 .trade-panel:has(.table-filters) { container: trade-panel / inline-size; }
-.table-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; margin-bottom: 1.25rem; }
+.table-filters { display: grid; grid-template-columns: 1fr 1fr 1.1fr .9fr; gap: .75rem; margin-bottom: 1.25rem; }
 .table-filters label { display: grid; gap: .25rem; color: var(--muted); font-size: .8125rem; min-width: 0; }
 .table-filters label:nth-child(3) { grid-column: span 2; }
 .table-filters :is(select, input) { width: 100%; color: var(--text); padding-inline: .5rem; }

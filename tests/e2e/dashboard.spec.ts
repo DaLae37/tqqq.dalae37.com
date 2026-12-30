@@ -353,8 +353,12 @@ for (const [path, width] of [["/", 433], ["/portfolio", 440]] as const) {
       await expect.poll(() => waiting).toBe(true);
       await expect(menu.getByRole("link")).toHaveText(["Dashboard", "Strategy", "Backtest", "Engine", "Portfolio", "Trades", "Market", "Status"]);
       await expect(menu.locator("a").first()).toHaveCSS("font-size", "21px");
-      // WebKit can defer document.fonts.ready until the pending scripts finish.
-      await page.evaluate(() => document.fonts.load(`700 21px ${getComputedStyle(document.body).fontFamily}`, "Dashboard"));
+      // Wait for the menu font without forcing local fallbacks or waiting for blocked scripts in WebKit.
+      const loaded = await page.evaluate(async () => {
+        const family = getComputedStyle(document.documentElement).getPropertyValue("--font-noto-sans-kr-ui").trim();
+        return (await document.fonts.load(`700 21px ${family}`, "Dashboard")).length;
+      });
+      expect(loaded).toBeGreaterThan(0);
       initial = await layout();
       expect(initial).toMatchObject({ rows: 4, outside: 0, overflow: 0, menuOverflow: 0 });
     } finally {
