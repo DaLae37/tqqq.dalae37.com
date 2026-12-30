@@ -30,6 +30,31 @@ test("native trade filters retain their control height on mobile and desktop", a
   }
 });
 
+test("trade notes and data sources keep their side margins without narrowing the filters", async ({ page }) => {
+  await page.route("https://**", route => route.abort());
+  for (const path of ["/trades", "/portfolio", "/"]) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const notes = page.locator(".dashboard-page > :is(.data-source, .footnote), .source-row .data-source, .recent-section > .data-source");
+    await expect(notes).toHaveCount(2);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const width of [320, 480, 481, 620, 621]) {
+        await page.setViewportSize({ width, height: 900 });
+        const margins = await notes.evaluateAll(nodes => nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          return Math.min(box.left, document.documentElement.clientWidth - box.right);
+        }));
+        for (const margin of margins) expect(margin, `${path} ${colorScheme} at ${width}px`).toBeGreaterThanOrEqual(width <= 480 ? 12 : 16);
+        if (path === "/trades") {
+          const panel = await page.locator(".trade-panel").boundingBox();
+          expect(panel?.width).toBe(width - (width <= 620 ? 24 : 32));
+        }
+      }
+    }
+  }
+});
+
 // Native controls can clip the value without increasing scrollWidth.
 async function controlLayout(control: Locator) {
   return control.evaluate(node => {
@@ -64,6 +89,55 @@ test("the trade time zone shows its full label and native arrow at 200% text siz
   }
 });
 
+test("the trade time zone keeps the DST note when enlarged text and spacing combine", async ({ page }) => {
+  await page.goto("/trades");
+  const zone = page.getByRole("combobox", { name: "시간 기준", exact: true });
+  await zone.selectOption("America/New_York");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
+  await page.evaluate(() => document.fonts.ready);
+  const selected = zone.locator("option:checked");
+  const note = page.getByText("DST 적용", { exact: true });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect(selected).toHaveText("미국 동부 (DST 적용)");
+  const style = await page.addStyleTag({ content: `
+    * { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }
+  ` });
+  for (const width of [320, 360, 380, 381, 390, 412, 480, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(zone).toHaveCSS("font-size", "26px");
+    await expect(zone).toHaveCSS("appearance", "auto");
+    await expect(zone).toHaveValue("America/New_York");
+    await expect.poll(() => controlLayout(zone), { message: `time zone at ${width}px` })
+      .toEqual({ fits: true, inside: true, overflow: 0 });
+    if (width === 320 || width === 390) {
+      await expect(selected).toHaveText("미국 동부");
+      await expect(note).toBeVisible();
+      await expect(zone).toHaveAccessibleDescription("DST 적용");
+    } else if (width === 480) {
+      await expect(selected).toHaveText("미국 동부 (DST 적용)");
+      await expect(note).toHaveCount(0);
+    }
+  }
+  await zone.selectOption("Asia/Seoul");
+  await expect(selected).toHaveText("한국 (KST)");
+  await expect(note).toHaveCount(0);
+  await zone.selectOption("America/New_York");
+  await expect(note).toBeVisible();
+  await style.evaluate(element => { element.parentNode?.removeChild(element); });
+  await expect(selected).toHaveText("미국 동부 (DST 적용)");
+  await expect(note).toHaveCount(0);
+  await expect(zone).toHaveValue("America/New_York");
+  // Spacing can change on the native control alone without resizing the label.
+  const spacing = await page.addStyleTag({ content: `
+    .table-filters :is(select, input) { letter-spacing: .12em !important; word-spacing: .16em !important; }
+  ` });
+  await expect(selected).toHaveText("미국 동부");
+  await expect(note).toBeVisible();
+  await spacing.evaluate(element => { element.parentNode?.removeChild(element); });
+  await expect(selected).toHaveText("미국 동부 (DST 적용)");
+  await expect(note).toHaveCount(0);
+});
+
 test("trade dates share a row at normal size and keep the day visible with enlarged text", async ({ page }) => {
   await page.goto("/trades");
   const dates = page.locator(".table-filters input[type=date]");
@@ -92,6 +166,30 @@ async function filledTradeFilters(page: Page) {
   await filters.locator("select[name=zone]").selectOption("America/New_York");
   return filters;
 }
+
+test("high-density mobile date fields fit side by side at normal text size", async ({ browser, baseURL }) => {
+  for (const deviceScaleFactor of [2, 2.625, 3, 4]) {
+    const page = await browser.newPage({ baseURL, deviceScaleFactor, isMobile: true, hasTouch: true });
+    try {
+      const filters = await filledTradeFilters(page);
+      await page.evaluate(() => document.fonts.ready);
+      const dates = filters.locator("input[type=date]");
+      await expect(dates).toHaveCount(2);
+      for (const width of [320, 332, 333, 348, 349, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        const context = `${width}px at ${deviceScaleFactor}x`;
+        const [from, to] = await dates.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().toJSON()));
+        expect(from.top, context).toBe(to.top);
+        expect(from.right, context).toBeLessThan(to.left);
+        for (const date of await dates.all()) {
+          expect(await controlLayout(date), context).toEqual({ fits: true, inside: true, overflow: 0 });
+        }
+      }
+    } finally {
+      await page.close();
+    }
+  }
+});
 
 async function expectTradeFiltersToFit(filters: Locator, fontSize: number, context: string) {
   const controls = filters.locator("select, input");

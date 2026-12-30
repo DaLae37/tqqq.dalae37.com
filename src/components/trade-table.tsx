@@ -1,13 +1,52 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Trade } from "@/lib/contracts";
 import { filterTrades, type TradeFilter } from "@/lib/trades";
 import { isExternalTrade, label, money, time, tradeSideClass, tradeSideLabel, type TimeZone } from "@/lib/format";
 import { EmptyState } from "@/components/data-state";
 
 const initialFilter: TradeFilter = { symbol: "", side: "", status: "", from: "", to: "", direction: "desc", zone: "Asia/Seoul" };
+
+const easternTime = "미국 동부 (DST 적용)";
+
+function TimeZoneFilter({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const select = useRef<HTMLSelectElement>(null);
+  const caption = useRef<HTMLSpanElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const field = select.current!;
+    // Native selects do not report clipped option text through scrollWidth.
+    const probe = field.cloneNode(false) as HTMLSelectElement;
+    probe.append(new Option(easternTime));
+    probe.style.cssText = "position: fixed; visibility: hidden; width: max-content; max-width: none;";
+    function measure() {
+      field.after(probe);
+      const fits = probe.getBoundingClientRect().width <= field.getBoundingClientRect().width + .5;
+      probe.remove();
+      setNarrow(!fits);
+    }
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(field);
+    sizes.observe(caption.current!);
+    // A user stylesheet can change spacing on the select without resizing either box.
+    const styles = new MutationObserver(measure);
+    styles.observe(document.head, { childList: true, subtree: true });
+    styles.observe(field, { attributeFilter: ["class", "style"] });
+    return () => { sizes.disconnect(); styles.disconnect(); };
+  }, []);
+  const showNote = narrow && value === "America/New_York";
+  return <label>
+    <span ref={caption} id="trade-zone-label">시간 기준</span>
+    <select ref={select} name="zone" autoComplete="off" value={value} onChange={(event) => onChange(event.target.value)}
+      aria-labelledby="trade-zone-label" aria-describedby={showNote ? "trade-zone-dst" : undefined}>
+      <option value="Asia/Seoul">한국 (KST)</option>
+      <option value="America/New_York">{narrow ? "미국 동부" : easternTime}</option>
+    </select>
+    {showNote && <span id="trade-zone-dst">DST 적용</span>}
+  </label>;
+}
 
 export function TradeTable({ items, base, compact = false, truncated = false }: { items: Trade[]; base: string; compact?: boolean; truncated?: boolean }) {
   const [filter, setFilter] = useState(initialFilter);
@@ -48,7 +87,7 @@ export function TradeTable({ items, base, compact = false, truncated = false }: 
         <label>시작일<input type="date" name="from" autoComplete="off" value={filter.from} {...dateError} onChange={(event) => update("from", event.target.value)} /></label>
         <label>종료일<input type="date" name="to" autoComplete="off" value={filter.to} min={filter.from} {...dateError} onChange={(event) => update("to", event.target.value)} /></label>
       </div>
-      <label>시간 기준<select name="zone" autoComplete="off" value={filter.zone} onChange={(event) => update("zone", event.target.value)}><option value="Asia/Seoul">한국 (KST)</option><option value="America/New_York">미국 동부 (DST 적용)</option></select></label>
+      <TimeZoneFilter value={filter.zone} onChange={(value) => update("zone", value)} />
       <label>정렬<select name="direction" autoComplete="off" value={filter.direction} onChange={(event) => update("direction", event.target.value)}><option value="desc">최신순</option><option value="asc">과거순</option></select></label>
     </div>}
     {invalidRange ? <p id="trade-date-error" className="notice" role="alert">시작일이 종료일보다 늦습니다. 조회 기간을 다시 선택하세요.</p> : <>

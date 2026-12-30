@@ -186,6 +186,55 @@ test("mobile navigation shares the width equally and keeps enlarged labels insid
 test.describe("mobile menu taps", () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+  test("the brand and both external links keep their labels visible on tap", async ({ page }) => {
+    await page.goto("/backtest");
+    const links = page.locator(".brand, .header-links a");
+    await expect(links).toHaveCount(3);
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      const highlight = await page.locator(".main-nav a:not([aria-current])").first()
+        .evaluate(link => getComputedStyle(link).getPropertyValue("-webkit-tap-highlight-color"));
+      expect(highlight).toMatch(/^rgba\(.+, 0\.\d+\)$/);
+      for (const link of await links.all()) {
+        await expect(link).toHaveCSS("-webkit-tap-highlight-color", highlight);
+      }
+    }
+  });
+
+  test("tapping the current menu keeps its text contrast over the selected background", async ({ page }) => {
+    await page.goto("/backtest");
+    const current = page.locator(".main-nav a[aria-current]");
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      for (const width of [320, 390, 720]) {
+        await page.setViewportSize({ width, height: 844 });
+        const ratio = await current.evaluate(link => {
+          const style = getComputedStyle(link);
+          const tap = style.getPropertyValue("-webkit-tap-highlight-color");
+          const ctx = document.createElement("canvas").getContext("2d")!;
+          // The native tap color covers both the text and the selected background.
+          function luminance(...layers: string[]) {
+            ctx.clearRect(0, 0, 1, 1);
+            for (const color of layers) {
+              ctx.fillStyle = color;
+              ctx.fillRect(0, 0, 1, 1);
+            }
+            const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, value => {
+              const channel = value / 255;
+              return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+            });
+            return .2126 * r + .7152 * g + .0722 * b;
+          }
+          const bg = luminance(getComputedStyle(link.closest("header")!).backgroundColor, style.backgroundColor, tap);
+          const fg = luminance(style.color, tap);
+          return { tap, contrast: (Math.max(bg, fg) + .05) / (Math.min(bg, fg) + .05) };
+        });
+        expect(ratio.tap).toMatch(/^rgba\(.+, 0\.\d+\)$/);
+        expect(ratio.contrast, `${colorScheme} at ${width}px`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   test("the tap highlight stays inside each link and the next row remains tappable", async ({ page }) => {
     const menu = page.locator(".main-nav");
     const links = menu.getByRole("link");
@@ -392,6 +441,14 @@ test("the Impeccable menu example matches the mobile header and its keyboard foc
   await expect(example).toHaveCount(8);
   const tapColor = await header.first().evaluate(link => getComputedStyle(link).getPropertyValue("-webkit-tap-highlight-color"));
   await expect(example.first()).toHaveCSS("-webkit-tap-highlight-color", tapColor);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const index of [0, 1]) {
+      const color = await header.nth(index).evaluate(link => getComputedStyle(link).getPropertyValue("-webkit-tap-highlight-color"));
+      await expect(example.nth(index)).toHaveCSS("-webkit-tap-highlight-color", color);
+    }
+  }
   // The standalone example has no logo above it to provide space for the outline.
   for (const width of [320, 390, 720, 721, 768, 1200, 1201, 1440]) {
     await page.setViewportSize({ width, height: 900 });

@@ -10,7 +10,8 @@
   --accent: #4b4dcc;
   --accent-soft: #eeeefd;
   /* Matches accent-soft over the header without obscuring text on tap. */
-  --nav-highlight: rgb(85 85 235 / 10%);
+  --nav-current-tap: rgb(85 85 235 / 10%);
+  --nav-highlight: var(--nav-current-tap);
   --warning: #82520c;
   --warning-soft: #fff6e1;
   --danger: #b51844;
@@ -90,6 +91,7 @@ dd { margin: 0; }
 .skip-link:focus { top: .5rem; }
 
 .site-header { container: site-header / inline-size; background: var(--bg); border-bottom: 1px solid var(--line); }
+.site-header a { -webkit-tap-highlight-color: var(--nav-highlight); }
 .header-inner, .site-main, .site-footer { width: var(--site-width); margin-inline: auto; }
 .header-inner { display: grid; grid-template-columns: auto 1fr auto; gap: 2rem; align-items: center; }
 /* Reserve the 2px outline and its 3px offset without moving the header text. */
@@ -99,7 +101,7 @@ dd { margin: 0; }
 .brand-description { color: var(--muted); font-size: .75rem; }
 .main-nav { display: flex; flex-wrap: wrap; justify-content: center; column-gap: clamp(1rem, 1.8vw, 2rem); align-self: stretch; }
 .nav-pair { display: contents; }
-.main-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted); font-size: .9375rem; font-weight: 500; -webkit-tap-highlight-color: var(--nav-highlight); }
+.main-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted); font-size: .9375rem; font-weight: 500; }
 .main-nav a[data-active] { color: var(--accent); font-weight: 700; }
 .main-nav a[data-active]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: currentColor; }
 .header-links, .site-footer, .site-footer > span, .footer-credit, .cc-license, .cc-license-icons { display: flex; align-items: center; }
@@ -279,6 +281,7 @@ td .unit { font-size: 1em; }
 .trade-dates { display: contents; }
 /* Let native date fields and the time zone borrow space from shorter filters. */
 .table-filters label { display: grid; gap: .25rem; color: var(--muted); font-size: .8125rem; min-width: max-content; }
+.table-filters #trade-zone-label { justify-self: start; }
 /* Unmapped order statuses can be wider than the entire filter row. */
 .table-filters label:nth-child(3) { grid-column: span 2; min-width: fit-content; max-width: 100%; }
 .table-filters :is(select, input) { width: 100%; color: var(--text); padding-inline: .5rem; }
@@ -552,7 +555,8 @@ td .unit { font-size: 1em; }
   .main-nav a > span, .main-nav a::before { grid-area: 1 / 1; }
   /* Measure both labels at the active weight. Clip the hidden lines so Chrome's tap highlight stays inside the link. */
   .main-nav a::before { content: attr(data-label) "\A" attr(data-peer); white-space: pre; height: 0; overflow: clip; visibility: hidden; font-weight: 700; }
-  .main-nav a[data-active] { background: var(--nav-highlight); border-radius: .375rem; }
+  /* A second dark-mode highlight over the selected background would dim the text. */
+  .main-nav a[data-active] { background: var(--nav-highlight); border-radius: .375rem; -webkit-tap-highlight-color: var(--nav-current-tap); }
   .main-nav a[data-active]::after { content: none; }
   .header-inner { padding-bottom: .5rem; }
 }
@@ -598,6 +602,9 @@ td .unit { font-size: 1em; }
   .brand { gap: .125rem .5rem; }
   .brand-mark { width: 1.5rem; height: 1.5rem; grid-row: 1; }
   .brand-description { grid-column: 1 / -1; }
+}
+@media (30rem < width <= 38.75rem) {
+  .dashboard-page > :is(.data-source, .footnote), .source-row, .recent-section > .data-source { margin-inline: 4px; }
 }
 @media (max-width: 38.75rem) {
   :root { --site-width: calc(100% - 1.5rem); --panel-padding: 1rem; }
@@ -662,6 +669,15 @@ td .unit { font-size: 1em; }
   .engine-strip .strip-strategy { gap: .25rem; }
   .engine-strip .strip-version { column-gap: .5rem; }
   .chart-links a { padding-inline: .375rem; }
+}
+/* Native date fields reserve more space for the same date at higher pixel densities. */
+@media (max-width: 21.75rem) and (resolution > 1.5dppx) {
+  .trade-panel:has(.table-filters) { padding-inline: 8px; }
+  .table-filters input[type=date] { padding-inline: 2px; }
+}
+@media (max-width: 20.75rem) and (resolution > 3dppx) {
+  .trade-panel:has(.table-filters) { padding-inline: 6px; }
+  .table-filters input[type=date] { padding-inline: 0; }
 }
 @container trade-filters (max-width: max(20.625rem, 40ch)) {
   .table-filters label:nth-child(3) { flex-basis: 100%; }
