@@ -183,6 +183,35 @@ test("mobile navigation shares the width equally and keeps enlarged labels insid
   }
 });
 
+test.describe("mobile menu taps", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("the tap highlight stays inside each link and the next row remains tappable", async ({ page }) => {
+    const menu = page.locator(".main-nav");
+    const links = menu.getByRole("link");
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.goto("/backtest");
+      await page.evaluate(() => document.fonts.ready);
+      await expect(links).toHaveCount(8);
+      // Chrome includes the hidden sizing labels in the tap highlight if they overflow the link.
+      const overflow = await links.evaluateAll(nodes => nodes
+        .filter(link => link.scrollHeight > link.clientHeight).map(link => link.textContent));
+      expect(overflow, colorScheme).toEqual([]);
+      const highlight = await menu.locator("[aria-current]").evaluate(link => getComputedStyle(link).backgroundColor);
+      expect(highlight).not.toBe("rgba(0, 0, 0, 0)");
+      // Chrome paints the tap highlight over the label, not behind it.
+      expect(highlight, colorScheme).toMatch(/^rgba\(.+, 0\.\d+\)$/);
+      for (const name of ["Engine", "Status"]) {
+        const link = menu.getByRole("link", { name, exact: true });
+        await expect(link).toHaveCSS("-webkit-tap-highlight-color", highlight);
+        await link.tap();
+        await expect(link).toHaveAttribute("aria-current", "page");
+      }
+    }
+  });
+});
+
 test("mobile navigation reflows when enlarged text and letter spacing no longer fit", async ({ page }) => {
   const menu = page.locator(".main-nav");
   async function check(width: number, rows: number) {
@@ -245,6 +274,36 @@ test("enlarged navigation stays in place when the active page changes", async ({
   }
 });
 
+test("keyboard focus stays below the top edge on the brand and every menu link", async ({ page, browserName }) => {
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.goto("/backtest");
+  await page.evaluate(() => document.fonts.ready);
+  const links = page.locator(".brand, .main-nav a");
+  await expect(links).toHaveCount(9);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const width of [390, 1200, 1201, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator(".skip-link").focus();
+      for (const link of await links.all()) {
+        await page.keyboard.press(tab);
+        await expect(link).toBeFocused();
+        const focus = await link.evaluate(element => {
+          const style = getComputedStyle(element);
+          const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+          return {
+            visible: element.matches(":focus-visible"), outline: style.outlineStyle, extent,
+            fits: element.getBoundingClientRect().top >= extent, scrollY: window.scrollY,
+          };
+        });
+        expect(focus, `${colorScheme} at ${width}px, ${await link.textContent()}`).toEqual({
+          visible: true, outline: "solid", extent: 5, fits: true, scrollY: 0,
+        });
+      }
+    }
+  }
+});
+
 test("mobile navigation keeps keyboard focus inside the viewport and clear of adjacent links", async ({ page, browserName }) => {
   const links = page.locator(".main-nav").getByRole("link");
   const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
@@ -286,22 +345,81 @@ test("mobile navigation keeps keyboard focus inside the viewport and clear of ad
   }
 });
 
+test("mobile menu focus fits when enlarged branding and external links widen the header", async ({ page, browserName }) => {
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  await page.goto("/backtest");
+  await page.addStyleTag({ content: `
+    html { font-size: 20px; }
+    * { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important; }
+  ` });
+  await page.evaluate(() => document.fonts.ready);
+  const links = page.locator(".main-nav a");
+  await expect(links).toHaveCount(8);
+  for (const width of [360, 361, 362, 363]) {
+    await page.setViewportSize({ width, height: 844 });
+    const overlap = await page.locator(".header-inner").evaluate(header => {
+      const brand = header.querySelector(".brand")!.getBoundingClientRect();
+      const external = header.querySelector(".header-links")!.getBoundingClientRect();
+      return brand.right > external.left && brand.bottom > external.top;
+    });
+    expect(overlap, `header at ${width}px`).toBe(false);
+    await page.locator(".brand").focus();
+    for (const link of await links.all()) {
+      await page.keyboard.press(tab);
+      await expect(link).toBeFocused();
+      await expect(link).toHaveCSS("outline-width", "2px");
+      await expect(link).toHaveCSS("outline-offset", "3px");
+      const space = await link.evaluate(element => {
+        const box = element.getBoundingClientRect();
+        return Math.min(box.left, document.documentElement.clientWidth - box.right);
+      });
+      expect(space, `${width}px, focus on ${await link.textContent()}`).toBeGreaterThanOrEqual(5);
+    }
+  }
+});
+
 test("the Impeccable menu example matches the mobile header and its keyboard focus", async ({ page, browserName }) => {
   const design = JSON.parse(await readFile("docs/agent/.impeccable/design.json", "utf8"));
   const menu = design.components.find((component: { kind: string }) => component.kind === "nav");
   await page.goto("/");
   // Isolate the example so the application's focus rules cannot hide missing styles.
   await page.evaluate(({ html, css }) => {
-    const host = document.body.appendChild(document.createElement("div"));
+    const host = document.createElement("div");
+    document.body.prepend(host);
     host.attachShadow({ mode: "open" }).innerHTML = `<style>${css}</style>${html}`;
   }, menu);
   const header = page.locator(".main-nav a"), example = page.locator(".ds-nav a");
   await expect(example).toHaveCount(8);
+  const tapColor = await header.first().evaluate(link => getComputedStyle(link).getPropertyValue("-webkit-tap-highlight-color"));
+  await expect(example.first()).toHaveCSS("-webkit-tap-highlight-color", tapColor);
+  // The standalone example has no logo above it to provide space for the outline.
+  for (const width of [320, 390, 720, 721, 768, 1200, 1201, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.evaluate(() => document.fonts.ready);
+    await example.first().focus();
+    await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+    const link = example.nth(1);
+    await expect(link).toBeFocused();
+    await expect(link).toHaveCSS("outline-width", "2px");
+    await expect(link).toHaveCSS("outline-offset", "3px");
+    expect(await link.evaluate(node => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(5);
+    const clearance = await example.evaluateAll(links => {
+      const header = links[0].closest(".ds-header")!.getBoundingClientRect();
+      return Math.min(...links.map(link => {
+        const box = link.getBoundingClientRect();
+        return Math.min(box.top - header.top, header.bottom - box.bottom);
+      }));
+    });
+    expect(clearance, `menu example at ${width}px`).toBeGreaterThanOrEqual(5);
+  }
   const layout = (links: Locator) => links.evaluateAll(nodes => {
     const top = nodes[0].getBoundingClientRect().top;
     return nodes.map(node => {
       const box = node.getBoundingClientRect();
-      return { label: node.textContent, left: box.left, top: box.top - top, width: box.width, height: box.height };
+      return {
+        label: node.textContent, left: box.left, top: box.top - top, width: box.width, height: box.height,
+        overflow: node.scrollHeight - node.clientHeight,
+      };
     });
   });
   for (const [width, size, spacing] of [[320, 16, 0], [433, 24, 0], [465, 24, .12], [490, 24, .12], [320, 32, .12]]) {

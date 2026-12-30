@@ -9,6 +9,8 @@
   --control: #858fa5;
   --accent: #4b4dcc;
   --accent-soft: #eeeefd;
+  /* Matches accent-soft over the header without obscuring text on tap. */
+  --nav-highlight: rgb(85 85 235 / 10%);
   --warning: #82520c;
   --warning-soft: #fff6e1;
   --danger: #b51844;
@@ -44,6 +46,7 @@
     --control: #707c94;
     --accent: #afb0ff;
     --accent-soft: #2e2e50;
+    --nav-highlight: rgb(115 106 218 / 25%);
     --warning: #f3ce8d;
     --warning-soft: #352c20;
     --danger: #ff8cab;
@@ -89,13 +92,14 @@ dd { margin: 0; }
 .site-header { container: site-header / inline-size; background: var(--bg); border-bottom: 1px solid var(--line); }
 .header-inner, .site-main, .site-footer { width: var(--site-width); margin-inline: auto; }
 .header-inner { display: grid; grid-template-columns: auto 1fr auto; gap: 2rem; align-items: center; }
-.brand { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 .625rem; width: fit-content; padding-block: .875rem; }
+/* Reserve the 2px outline and its 3px offset without moving the header text. */
+.brand { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 .625rem; width: fit-content; margin-block: 5px; padding-block: calc(.875rem - 5px); }
 .brand-mark { grid-row: span 2; color: var(--accent); }
 .brand-name { font-size: 1.25rem; line-height: 1.3; letter-spacing: -.02em; font-weight: 750; }
 .brand-description { color: var(--muted); font-size: .75rem; }
 .main-nav { display: flex; flex-wrap: wrap; justify-content: center; column-gap: clamp(1rem, 1.8vw, 2rem); align-self: stretch; }
 .nav-pair { display: contents; }
-.main-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted); font-size: .9375rem; font-weight: 500; }
+.main-nav a { position: relative; display: flex; align-items: center; justify-content: center; min-height: 2.75rem; color: var(--muted); font-size: .9375rem; font-weight: 500; -webkit-tap-highlight-color: var(--nav-highlight); }
 .main-nav a[data-active] { color: var(--accent); font-weight: 700; }
 .main-nav a[data-active]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 3px; background: currentColor; }
 .header-links, .site-footer, .site-footer > span, .footer-credit, .cc-license, .cc-license-icons { display: flex; align-items: center; }
@@ -272,8 +276,11 @@ td .unit { font-size: 1em; }
 .trade-panel thead small { display: inline; }
 .trade-panel:has(.table-filters) { container: trade-panel / inline-size; }
 .table-filters { display: grid; grid-template-columns: 1fr 1fr 1.1fr .9fr; gap: .75rem; margin-bottom: 1.25rem; }
-.table-filters label { display: grid; gap: .25rem; color: var(--muted); font-size: .8125rem; min-width: 0; }
-.table-filters label:nth-child(3) { grid-column: span 2; }
+.trade-dates { display: contents; }
+/* Let native date fields and the time zone borrow space from shorter filters. */
+.table-filters label { display: grid; gap: .25rem; color: var(--muted); font-size: .8125rem; min-width: max-content; }
+/* Unmapped order statuses can be wider than the entire filter row. */
+.table-filters label:nth-child(3) { grid-column: span 2; min-width: fit-content; max-width: 100%; }
 .table-filters :is(select, input) { width: 100%; color: var(--text); padding-inline: .5rem; }
 /* WebKit can override min-height on native selects. Leave room for enlarged text. */
 .table-filters select { height: max(2.5rem, 1.5em); min-height: min-content; }
@@ -453,10 +460,13 @@ td .unit { font-size: 1em; }
 .calendar-facts .calendar-warning { color: var(--status-paused); font-weight: 600; }
 
 /* Browser minimum font sizes can widen the labels without changing rem units. */
+@container site-header (width > max(75rem, 150ch)) {
+  .main-nav a { margin-top: 5px; padding-bottom: 5px; }
+}
 @container site-header (max-width: max(75rem, 150ch)) {
   .header-inner { grid-template-columns: 1fr auto; gap: 0 1rem; }
   .header-links { grid-column: 2; grid-row: 1; }
-  .brand { padding-block: .75rem; }
+  .brand { padding-block: calc(.75rem - 5px); }
   .main-nav { grid-row: 2; grid-column: 1 / -1; justify-content: flex-start; column-gap: 1.75rem; }
   .main-nav a { min-height: 3rem; }
 }
@@ -540,17 +550,22 @@ td .unit { font-size: 1em; }
   .main-nav a { display: grid; place-items: center; min-height: 2.5rem; font-size: .875rem; white-space: nowrap; }
   .main-nav a:focus-visible { z-index: 1; }
   .main-nav a > span, .main-nav a::before { grid-area: 1 / 1; }
-  /* Measure both labels at the active weight so changing pages cannot reflow the menu. */
-  .main-nav a::before { content: attr(data-label) "\A" attr(data-peer); white-space: pre; height: 0; visibility: hidden; font-weight: 700; }
-  .main-nav a[data-active] { background: var(--accent-soft); border-radius: .375rem; }
+  /* Measure both labels at the active weight. Clip the hidden lines so Chrome's tap highlight stays inside the link. */
+  .main-nav a::before { content: attr(data-label) "\A" attr(data-peer); white-space: pre; height: 0; overflow: clip; visibility: hidden; font-weight: 700; }
+  .main-nav a[data-active] { background: var(--nav-highlight); border-radius: .375rem; }
   .main-nav a[data-active]::after { content: none; }
   .header-inner { padding-bottom: .5rem; }
 }
 @container trade-panel (max-width: max(42rem, 84ch)) {
-  .table-filters { container: trade-filters / inline-size; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
-  .table-filters label { grid-column: span 3; }
-  .table-filters label:nth-child(-n+3), .table-filters label:last-child { grid-column: span 2; }
-  .table-filters label:nth-child(6) { grid-column: span 4; }
+  .table-filters { container: trade-filters / inline-size; }
+  .table-filters, .trade-dates { display: flex; flex-wrap: wrap; gap: .5rem; }
+  /* Keep a wrapping status field from splitting the date range. */
+  .trade-dates { flex: 0 0 100%; min-width: 0; }
+  .table-filters label { flex: 1 0 30%; }
+  /* Wrap the dates when text spacing makes either control wider than half a row. */
+  .trade-dates label { flex-basis: calc(50% - .25rem); }
+  /* Span two columns and their gap so the sort and status fields stay aligned. */
+  .table-filters label:has([name=zone]) { flex: 2 0 calc(60% + .5rem); }
 }
 @media (max-width: 45rem) {
   .engine-checks > div, .engine-stack > div { grid-template-columns: minmax(0, 1fr); gap: .25rem; }
@@ -576,7 +591,8 @@ td .unit { font-size: 1em; }
   .calendar-facts { grid-template-columns: minmax(0, 1fr); }
 }
 @container site-header (max-width: 38.75rem) {
-  .header-inner { gap: 0 .25rem; }
+  /* Share both gutters when wider brand and external link text stretches the menu. */
+  .header-inner { gap: 0 .25rem; justify-content: center; }
   .header-links { flex-direction: column; align-items: flex-end; gap: 0; font-size: .75rem; }
   .header-links a { min-height: 1.75rem; }
   .brand { gap: .125rem .5rem; }
@@ -648,17 +664,16 @@ td .unit { font-size: 1em; }
   .chart-links a { padding-inline: .375rem; }
 }
 @container trade-filters (max-width: max(20.625rem, 40ch)) {
-  .table-filters label:nth-child(-n+3) { grid-column: span 3; }
-  .table-filters label:nth-child(3) { grid-column: 1 / -1; }
+  .table-filters label:nth-child(3) { flex-basis: 100%; }
 }
 /* The larger date fields need more space than the compact mobile controls. */
 @media (width > 38.75rem) {
   @container trade-filters (max-width: 18.5rem) {
-    .table-filters label:has(input[type=date]) { grid-column: 1 / -1; }
+    .trade-dates label { flex-basis: 100%; }
   }
 }
 @container trade-filters (max-width: max(16.5rem, 36ch)) {
-  .trade-panel .table-filters label { grid-column: 1 / -1; }
+  .trade-panel .table-filters label { flex-basis: 100%; min-width: 0; }
 }
 @container site-header (max-width: max(18rem, 36ch)) {
   .header-inner { grid-template-columns: minmax(0, 1fr); }

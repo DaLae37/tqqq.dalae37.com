@@ -44,8 +44,10 @@ export function TradeTable({ items, base, compact = false, truncated = false }: 
       <label>종목<select name="symbol" autoComplete="off" value={filter.symbol} onChange={(event) => update("symbol", event.target.value)}><option value="">전체 종목</option><option>TQQQ</option><option>SPYM</option><option>SGOV</option></select></label>
       <label>매매<select name="side" autoComplete="off" value={filter.side} onChange={(event) => update("side", event.target.value)}><option value="">전체</option><option value="BUY">매수</option><option value="SELL">매도</option></select></label>
       <label>상태<select name="status" autoComplete="off" value={filter.status} onChange={(event) => update("status", event.target.value)}><option value="">전체 상태</option>{statusOptions.map((status) => <option key={status} value={status}>{label(status)}</option>)}</select></label>
-      <label>시작일<input type="date" name="from" autoComplete="off" value={filter.from} {...dateError} onChange={(event) => update("from", event.target.value)} /></label>
-      <label>종료일<input type="date" name="to" autoComplete="off" value={filter.to} min={filter.from} {...dateError} onChange={(event) => update("to", event.target.value)} /></label>
+      <div className="trade-dates">
+        <label>시작일<input type="date" name="from" autoComplete="off" value={filter.from} {...dateError} onChange={(event) => update("from", event.target.value)} /></label>
+        <label>종료일<input type="date" name="to" autoComplete="off" value={filter.to} min={filter.from} {...dateError} onChange={(event) => update("to", event.target.value)} /></label>
+      </div>
       <label>시간 기준<select name="zone" autoComplete="off" value={filter.zone} onChange={(event) => update("zone", event.target.value)}><option value="Asia/Seoul">한국 (KST)</option><option value="America/New_York">미국 동부 (DST 적용)</option></select></label>
       <label>정렬<select name="direction" autoComplete="off" value={filter.direction} onChange={(event) => update("direction", event.target.value)}><option value="desc">최신순</option><option value="asc">과거순</option></select></label>
     </div>}

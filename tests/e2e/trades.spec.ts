@@ -106,6 +106,103 @@ async function expectTradeFiltersToFit(filters: Locator, fontSize: number, conte
   }
 }
 
+test("trade filters keep the full time zone and dates when letter and word spacing increase", async ({ page }) => {
+  const filters = await filledTradeFilters(page);
+  const zone = filters.locator("select[name=zone]");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [747, 768, 806, 320, 390, 746, 1200, 1201, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const fontSize = width <= 620 ? 13 : 14;
+    const layout = () => filters.locator("label").evaluateAll(nodes => nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return [box.x, box.y, box.width, box.height];
+    }));
+    const initial = await layout();
+    if (width === 390 || width === 746) {
+      // The status and sort fields share the last column in the three-row layout.
+      expect(Math.abs(initial[2][0] - initial[6][0])).toBeLessThanOrEqual(.5);
+    }
+    const style = await page.addStyleTag({ content: `
+      .table-filters :is(select, input) { letter-spacing: .12em !important; word-spacing: .16em !important; }
+    ` });
+    await expect(zone).toHaveCSS("letter-spacing", `${fontSize * .12}px`);
+    await expect(zone).toHaveCSS("word-spacing", `${fontSize * .16}px`);
+    await expectTradeFiltersToFit(filters, fontSize, `${width}px with increased spacing`);
+    await style.evaluate(element => { element.parentNode?.removeChild(element); });
+    expect(await layout(), `restored filters at ${width}px`).toEqual(initial);
+  }
+});
+
+for (const status of ["PENDING_REVIEW", "PENDING_MANUAL_ORDER_RECONCILIATION"]) {
+  test(`trade dates stay together when ${status} moves the status filter to a new row`, async ({ page }) => {
+    const { items } = mockResource("orders", 4) as { items: { status: string }[] };
+    items[3] = { ...items[3], status };
+    try {
+      await writeFile(strategyScenarioFile, JSON.stringify({ orders: { items } }));
+      const filters = await filledTradeFilters(page);
+      const select = filters.locator("select[name=status]");
+      await expect(select.locator(`option[value="${status}"]`)).toHaveText(status);
+      await page.evaluate(() => document.fonts.ready);
+      for (const value of ["", status]) {
+        if (value) await select.selectOption(value);
+        await expect(select).toHaveValue(value);
+        for (const width of [320, 389, 390, 412, 620, 621, 720, 745, 746]) {
+          await page.setViewportSize({ width, height: 900 });
+          const [from, to] = await filters.locator("input[type=date]").evaluateAll(inputs =>
+            inputs.map(input => input.getBoundingClientRect().toJSON()));
+          const context = `${width}px, status "${value}"`;
+          expect(from.top, context).toBe(to.top);
+          expect(Math.abs(from.width - to.width), context).toBeLessThanOrEqual(.5);
+          expect(from.right, context).toBeLessThan(to.left);
+        }
+      }
+    } finally {
+      await rm(strategyScenarioFile, { force: true });
+    }
+  });
+}
+
+test("long unmapped order statuses stay within the filters before and after selection", async ({ page }) => {
+  const { items } = mockResource("orders", 4) as { items: { status: string }[] };
+  const longStatus = "AWAITING_BROKER_ORDER_STATUS_RECONCILIATION";
+  items[3] = { ...items[3], status: longStatus };
+  try {
+    await writeFile(strategyScenarioFile, JSON.stringify({ orders: { items } }));
+    await page.goto("/trades");
+    const filters = page.locator(".table-filters");
+    const status = filters.locator("select[name=status]");
+    await expect(status).toHaveValue("");
+    await expect(status.locator(`option[value="${longStatus}"]`)).toHaveText(longStatus);
+    await page.evaluate(() => document.fonts.ready);
+    for (const value of ["", longStatus]) {
+      if (value) await status.selectOption(value);
+      await expect(status).toHaveValue(value);
+      await expect(status).toHaveCSS("appearance", "auto");
+      for (const width of [320, 390, 746, 747, 1201, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const overflow = await filters.evaluate(form => {
+          const bounds = form.getBoundingClientRect();
+          const outside = [...form.querySelectorAll("input, select")].filter(control => {
+            const box = control.getBoundingClientRect();
+            return box.left < bounds.left - .5 || box.right > bounds.right + .5;
+          });
+          const root = document.documentElement;
+          return { outside: outside.map(control => control.getAttribute("name")), page: root.scrollWidth - root.clientWidth };
+        });
+        expect(overflow, `${width}px, status "${value}"`).toEqual({ outside: [], page: 0 });
+      }
+    }
+    const rows = page.locator(".trade-panel tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(longStatus);
+    await page.getByRole("button", { name: "필터 초기화" }).click();
+    await expect(status).toHaveValue("");
+    await expect(rows).toHaveCount(items.length);
+  } finally {
+    await rm(strategyScenarioFile, { force: true });
+  }
+});
+
 test("trade filters fit on tablets and desktops when text grows and returns to normal", async ({ page }) => {
   const filters = await filledTradeFilters(page);
   const layouts = [[621, 3], [680, 3], [704, 3], [720, 3], [721, 3], [746, 3], [747, 2],
