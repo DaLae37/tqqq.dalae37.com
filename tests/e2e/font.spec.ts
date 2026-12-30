@@ -1,5 +1,8 @@
 import { test, expect, type Response } from "@playwright/test";
 
+// CSS.getPlatformFontsForNode is available only through Chromium's DevTools Protocol.
+test.use({ browserName: "chromium" });
+
 test("mobile UI uses the local variable WOFF2 and loads the full font only for missing glyphs", async ({ page }) => {
   const files: Response[] = [];
   page.on("response", (response) => {

@@ -1,6 +1,146 @@
 import { rm, writeFile } from "node:fs/promises";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import { mockResource, sgovResource, strategyScenarioFile } from "../fixtures";
+
+test("native trade filters retain their control height on mobile and desktop", async ({ page }) => {
+  await page.goto("/trades");
+  const selects = page.locator(".table-filters").getByRole("combobox");
+  await expect(selects).toHaveCount(5);
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [390, 320, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const heights = await selects.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+    expect(heights, `trade filters at ${width}px`).toEqual([40, 40, 40, 40, 40]);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  const filters = page.locator(".table-filters");
+  await filters.locator("select[name=zone]").selectOption("America/New_York");
+  for (const size of [24, 32]) {
+    const style = await page.addStyleTag({ content: `.table-filters, .table-filters select { font-size: ${size}px; }` });
+    await expect(selects).toHaveCount(5);
+    const width = await filters.evaluate(element => element.clientWidth);
+    // Native WebKit controls can clip text without reporting any extra scroll height.
+    const compressed = await selects.evaluateAll((nodes, { width, size }) => nodes.filter(node => {
+      const box = node.getBoundingClientRect();
+      return getComputedStyle(node).fontSize !== `${size}px` || box.height < Math.max(40, 1.5 * size) ||
+        node.scrollHeight > node.clientHeight + 1 || box.width < width - 1;
+    }).map(node => node.getAttribute("name")), { width, size });
+    expect(compressed, `trade filters with ${size}px text`).toEqual([]);
+    await style.evaluate(element => { element.parentNode?.removeChild(element); });
+  }
+});
+
+// Native controls can clip the value without increasing scrollWidth.
+async function controlLayout(control: Locator) {
+  return control.evaluate(node => {
+    const probe = node.cloneNode(true) as HTMLElement;
+    probe.style.cssText = "position: fixed; visibility: hidden; width: max-content; max-width: none;";
+    node.after(probe);
+    const required = probe.getBoundingClientRect().width;
+    probe.remove();
+    const box = node.getBoundingClientRect();
+    const root = document.documentElement;
+    return { fits: box.width >= required - .5, inside: box.left >= 0 && box.right <= root.clientWidth,
+      overflow: root.scrollWidth - root.clientWidth };
+  });
+}
+
+test("the trade time zone shows its full label and native arrow at 200% text size", async ({ page }) => {
+  await page.goto("/trades");
+  const zone = page.locator(".table-filters select[name=zone]");
+  await expect(zone).toHaveValue("Asia/Seoul");
+  await page.evaluate(() => { document.documentElement.style.fontSize = "32px"; });
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(zone).toHaveCSS("font-size", "26px");
+    for (const [value, label] of [["America/New_York", "미국 동부 (DST 적용)"], ["Asia/Seoul", "한국 (KST)"]]) {
+      await zone.selectOption(value);
+      await expect(zone.locator("option:checked")).toHaveText(label);
+      // The width probe also loses its arrow if the native appearance is disabled.
+      await expect(zone).toHaveCSS("appearance", "auto");
+      await page.evaluate(() => document.fonts.ready);
+      expect(await controlLayout(zone), `${label} at ${width}px`).toEqual({ fits: true, inside: true, overflow: 0 });
+    }
+  }
+});
+
+test("trade dates share a row at normal size and keep the day visible with enlarged text", async ({ page }) => {
+  await page.goto("/trades");
+  const dates = page.locator(".table-filters input[type=date]");
+  await expect(dates).toHaveCount(2);
+  await dates.first().fill("2026-11-12");
+  await dates.last().fill("2026-11-13");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const size of [16, 24, 32, 16]) {
+      await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, size);
+      await page.evaluate(() => document.fonts.ready);
+      const rows = await dates.evaluateAll(nodes => new Set(nodes.map(node => node.getBoundingClientRect().top)).size);
+      expect(rows, `dates at ${width}px with ${size}px text`).toBe(size === 16 ? 1 : 2);
+      for (const date of await dates.all()) {
+        expect(await controlLayout(date), `date at ${width}px with ${size}px text`).toEqual({ fits: true, inside: true, overflow: 0 });
+      }
+    }
+  }
+});
+
+async function filledTradeFilters(page: Page) {
+  await page.goto("/trades");
+  const filters = page.locator(".table-filters");
+  await filters.locator("[name=from]").fill("2026-11-13");
+  await filters.locator("[name=to]").fill("2026-11-14");
+  await filters.locator("select[name=zone]").selectOption("America/New_York");
+  return filters;
+}
+
+async function expectTradeFiltersToFit(filters: Locator, fontSize: number, context: string) {
+  const controls = filters.locator("select, input");
+  await expect(controls).toHaveCount(7);
+  const zone = filters.locator("select[name=zone]");
+  await expect(zone).toHaveValue("America/New_York");
+  await expect(zone).toHaveCSS("font-size", `${fontSize}px`);
+  await expect(zone).toHaveCSS("appearance", "auto");
+  for (const control of await controls.all()) {
+    expect(await controlLayout(control), `${await control.getAttribute("name")} at ${context}`)
+      .toEqual({ fits: true, inside: true, overflow: 0 });
+  }
+}
+
+test("trade filters fit on tablets and desktops when text grows and returns to normal", async ({ page }) => {
+  const filters = await filledTradeFilters(page);
+  const layouts = [[621, 3], [680, 3], [704, 3], [720, 3], [721, 3], [746, 3], [747, 2],
+    [768, 2], [1024, 2], [1200, 2], [1201, 1], [1440, 1]];
+  for (const [width, normalRows] of layouts) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const size of [16, 24, 32, 16]) {
+      await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, size);
+      await page.evaluate(() => document.fonts.ready);
+      const context = `${width}px with ${size}px text`;
+      await expectTradeFiltersToFit(filters, size * .875, context);
+      if (size === 16) {
+        const rows = await filters.locator("label").evaluateAll(nodes => new Set(nodes.map(node => node.getBoundingClientRect().top)).size);
+        expect(rows, context).toBe(normalRows);
+      }
+    }
+  }
+});
+
+for (const minimum of [18, 24]) {
+  test(`trade filters fit at a browser minimum font size of ${minimum}px`, async ({ playwright, baseURL }) => {
+    const browser = await playwright.chromium.launch({ args: [`--blink-settings=minimumFontSize=${minimum}`] });
+    try {
+      const page = await browser.newPage({ baseURL });
+      const filters = await filledTradeFilters(page);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [768, 320, 375, 390, 414, 480, 620, 621, 720, 721, 746, 747, 900, 1024, 1200, 1201, 1366, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expectTradeFiltersToFit(filters, minimum, `${width}px with minimum font size ${minimum}px`);
+      }
+    } finally {
+      await browser.close();
+    }
+  });
+}
 
 test("an inverted date range shows a linked input error and recovers separately from an empty result", async ({ page }) => {
   await page.goto("/trades");

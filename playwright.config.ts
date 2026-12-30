@@ -2,7 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e", fullyParallel: false, workers: 1,
-  use: { trace: "retain-on-failure" },
+  use: { trace: "retain-on-failure", browserName: process.env.PLAYWRIGHT_WEBKIT === "1" ? "webkit" : "chromium" },
   projects: [
     { name: "public", testMatch: ["dashboard.spec.ts", "font.spec.ts"], use: { baseURL: "http://127.0.0.1:3107" } },
     { name: "engine", testMatch: "engine.spec.ts", use: { baseURL: "http://127.0.0.1:3108" } },

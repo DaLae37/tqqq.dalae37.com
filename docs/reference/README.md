@@ -40,6 +40,7 @@ npm run dev
 | 타입·계약 | `npx next typegen` → `npm run typecheck` → `npm test` | 라우트 타입, 엔진 응답 검증·실패 처리, 금액과 시간대 |
 | 운영 빌드 | `npm run build` | Next.js standalone 출력 |
 | 브라우저 | `npx playwright install chromium` → `npm run test:e2e` | 미연결·이전 엔진·SGOV 엔진을 분리해 모바일/데스크톱, 조회 화면, 테마 검증. 실제 계좌·시세 대신 테스트용 응답 사용 |
+| WebKit 추가 검증 | `npx playwright install chromium webkit` → `PLAYWRIGHT_WEBKIT=1 npm run test:e2e` | 모바일 주 메뉴 너비와 키보드 포커스, Impeccable 메뉴 예제와 실제 화면의 일치 여부, 글꼴·자간 확대 및 복원 시 메뉴 배치, 화면 이동과 JavaScript 로드 전후의 본문 위치, 글꼴 확대·복원 시 모바일·태블릿·데스크톱 거래 필터 배치와 높이, 날짜·시간 기준 및 기본 화살표 표시 검증. Chromium에서는 최소 글꼴 18px·24px에서 주 메뉴와 거래 필터가 잘리지 않는지, 실제 사용 글꼴이 맞는지도 검사 |
 | 클라이언트 번들 | `node scripts/verify-client-bundle.mjs` | 빌드된 클라이언트 자산에 서버 설정·테스트 비밀값 표식이 포함됐는지 검사 |
 | 이미지 | `docker build -t tqqq-dashboard .` | Dockerfile의 타입 검사·단위 테스트·빌드. CI는 플랫폼별 아키텍처, 비루트 사용자와 웹 생존 응답도 검사 |
 

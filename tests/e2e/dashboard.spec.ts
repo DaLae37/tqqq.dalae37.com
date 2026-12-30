@@ -1,4 +1,5 @@
-import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { test, expect, type Locator } from "@playwright/test";
 
 // The embed is isolated from third-party availability in automated UI checks.
 const widgetScript = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
@@ -153,6 +154,247 @@ test("public BFF rejects arbitrary resources, URLs, invalid pagination and write
   for (const path of ["/api/dashboard/status?url=https://example.com", "/api/dashboard/orders?limit=201", "/api/dashboard/orders?offset=-1", "/api/dashboard/overview?url=https://example.com"]) expect((await request.get(path)).status()).toBe(400);
   expect((await request.get("/api/dashboard/anything")).status()).toBe(404);
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) expect((await request.fetch("/api/dashboard/orders", { method })).status()).toBe(405);
+});
+
+test("mobile navigation shares the width equally and keeps enlarged labels inside their links", async ({ page }) => {
+  const links = page.locator(".main-nav a");
+  for (const path of ["/", "/portfolio"]) {
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(links).toHaveCount(8);
+    for (const [width, size] of [[320, 16], [390, 16], [433, 24]]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, size);
+      const layout = await links.evaluateAll(anchors => anchors.map(link => {
+        const box = link.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(link.firstElementChild ?? link);
+        const text = range.getBoundingClientRect();
+        return { width: box.width, top: box.top, fits: range.getClientRects().length === 1 && text.left >= box.left - .5 && text.right <= box.right + .5 };
+      }));
+      const context = `${path} at ${width}px with ${size}px text`;
+      expect(new Set(layout.map(link => link.top)).size, context).toBe(2);
+      expect(layout.every(link => link.fits), context).toBe(true);
+      if (size === 16) {
+        const widths = layout.map(link => link.width);
+        expect(Math.max(...widths) - Math.min(...widths), context).toBeLessThanOrEqual(.5);
+      }
+    }
+  }
+});
+
+test("mobile navigation reflows when enlarged text and letter spacing no longer fit", async ({ page }) => {
+  const menu = page.locator(".main-nav");
+  async function check(width: number, rows: number) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect.poll(() => menu.evaluate(nav => {
+      const root = document.documentElement;
+      const links = [...nav.querySelectorAll("a")];
+      const outside = links.filter(link => {
+        const box = link.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(link.firstElementChild ?? link);
+        const text = range.getBoundingClientRect();
+        return box.left < -.5 || box.right > root.clientWidth + .5 || range.getClientRects().length !== 1 ||
+          text.left < box.left - .5 || text.right > box.right + .5;
+      });
+      return {
+        links: links.length, rows: new Set(links.map(link => link.getBoundingClientRect().top)).size,
+        outside: outside.map(link => link.textContent), menuOverflow: nav.scrollWidth - nav.clientWidth,
+        pageOverflow: root.scrollWidth - root.clientWidth,
+      };
+    }), { message: `navigation at ${width}px` }).toEqual({ links: 8, rows, outside: [], menuOverflow: 0, pageOverflow: 0 });
+  }
+  for (const path of ["/", "/portfolio"]) {
+    await page.goto(path);
+    await page.evaluate(() => { document.documentElement.style.fontSize = "24px"; });
+    await page.evaluate(() => document.fonts.ready);
+    await check(433, 2);
+    const spacing = await page.addStyleTag({ content: ".main-nav a { letter-spacing: .12em; }" });
+    for (const width of [433, 440, 432, 390, 320]) await check(width, 4);
+    await check(620, 2);
+    await check(433, 4);
+    await spacing.evaluate(style => { style.parentNode?.removeChild(style); });
+    await check(433, 2);
+  }
+});
+
+test("enlarged navigation stays in place when the active page changes", async ({ page }) => {
+  await page.goto("/");
+  await page.addStyleTag({ content: "html { font-size: 24px; } .main-nav a { letter-spacing: .12em; }" });
+  const menu = page.locator(".main-nav");
+  const layout = () => menu.evaluate(nav => {
+    const links = [...nav.querySelectorAll("a")].map(link => link.getBoundingClientRect());
+    return {
+      mainTop: document.querySelector("main")!.getBoundingClientRect().top,
+      links: links.map(box => [box.left, box.top, box.width, box.height]),
+    };
+  });
+  for (const width of [480, 481, 482]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(() => document.fonts.ready);
+    const dashboard = await layout();
+    for (const name of ["Portfolio", "Dashboard"]) {
+      const link = menu.getByRole("link", { name, exact: true });
+      await link.click();
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(link).toHaveCSS("font-weight", "700");
+      await expect(link).toHaveCSS("font-size", "21px");
+      expect(await layout(), `${name} at ${width}px`).toEqual(dashboard);
+    }
+  }
+});
+
+test("mobile navigation keeps keyboard focus inside the viewport and clear of adjacent links", async ({ page, browserName }) => {
+  const links = page.locator(".main-nav").getByRole("link");
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
+  for (const [path, width, size, spacing, rows] of [
+    ["/", 320, 32, .12, 4], ["/strategy", 320, 32, .12, 4], ["/", 320, 16, 0, 2],
+    ["/portfolio", 433, 24, 0, 2], ["/", 465, 24, .12, 4], ["/", 490, 24, .12, 2],
+  ] as const) {
+    const context = `${path} at ${width}px with ${size}px text and ${spacing}em spacing`;
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(path);
+    await page.addStyleTag({ content: `html { font-size: ${size}px; } .main-nav a { letter-spacing: ${spacing}em; }` });
+    await page.evaluate(() => document.fonts.ready);
+    await expect(links).toHaveCount(8);
+    expect(await links.evaluateAll(nodes => new Set(nodes.map(node => node.getBoundingClientRect().top)).size), context).toBe(rows);
+    await page.locator(".brand").focus();
+    for (const link of await links.all()) {
+      await page.keyboard.press(tab);
+      await expect(link).toBeFocused();
+      const focus = await link.evaluate(element => {
+        const root = document.documentElement;
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        // The outline is painted outside the link and does not contribute to scrollWidth.
+        const extent = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        const clear = [...document.querySelectorAll(".main-nav a")].every(other => {
+          const next = other.getBoundingClientRect();
+          return other === element || next.top !== box.top || box.right + extent <= next.left || box.left - extent >= next.right;
+        });
+        return {
+          visible: element.matches(":focus-visible"), outline: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset,
+          fits: box.left >= extent && box.right + extent <= root.clientWidth && box.top >= extent && box.bottom + extent <= root.clientHeight,
+          clear, aboveActiveLink: Number(style.zIndex) > 0,
+        };
+      });
+      expect(focus, `${context}, focus on ${await link.textContent()}`).toEqual({
+        visible: true, outline: "solid", width: "2px", offset: "3px", fits: true, clear: true, aboveActiveLink: true,
+      });
+    }
+  }
+});
+
+test("the Impeccable menu example matches the mobile header and its keyboard focus", async ({ page, browserName }) => {
+  const design = JSON.parse(await readFile("docs/agent/.impeccable/design.json", "utf8"));
+  const menu = design.components.find((component: { kind: string }) => component.kind === "nav");
+  await page.goto("/");
+  // Isolate the example so the application's focus rules cannot hide missing styles.
+  await page.evaluate(({ html, css }) => {
+    const host = document.body.appendChild(document.createElement("div"));
+    host.attachShadow({ mode: "open" }).innerHTML = `<style>${css}</style>${html}`;
+  }, menu);
+  const header = page.locator(".main-nav a"), example = page.locator(".ds-nav a");
+  await expect(example).toHaveCount(8);
+  const layout = (links: Locator) => links.evaluateAll(nodes => {
+    const top = nodes[0].getBoundingClientRect().top;
+    return nodes.map(node => {
+      const box = node.getBoundingClientRect();
+      return { label: node.textContent, left: box.left, top: box.top - top, width: box.width, height: box.height };
+    });
+  });
+  for (const [width, size, spacing] of [[320, 16, 0], [433, 24, 0], [465, 24, .12], [490, 24, .12], [320, 32, .12]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, size);
+    for (const links of [header, example]) {
+      await links.evaluateAll((nodes, spacing) => nodes.forEach(node => { (node as HTMLElement).style.letterSpacing = `${spacing}em`; }), spacing);
+    }
+    await page.evaluate(() => document.fonts.ready);
+    expect(await layout(example), `menu example at ${width}px with ${size}px text`).toEqual(await layout(header));
+  }
+  await example.first().focus();
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
+  const strategy = example.nth(1);
+  await expect(strategy).toBeFocused();
+  await expect(strategy).toHaveCSS("outline-width", "2px");
+  await expect(strategy).toHaveCSS("outline-offset", "3px");
+  await expect(strategy).toHaveCSS("z-index", "1");
+});
+
+for (const [path, width] of [["/", 433], ["/portfolio", 440]] as const) {
+  test(`enlarged navigation fits before JavaScript loads and stays in place at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const scripts = Promise.withResolvers<void>();
+    let waiting = false;
+    const style = "<style>html { font-size: 24px; } .main-nav a { letter-spacing: .12em; }</style>";
+    await page.route("**/_next/static/**/*.js", async route => {
+      waiting = true;
+      await scripts.promise;
+      await route.continue();
+    });
+    await page.route(path, async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, body: (await response.text()).replace("</head>", `${style}</head>`) });
+    });
+    const menu = page.locator(".main-nav");
+    const layout = () => menu.evaluate(nav => {
+      const root = document.documentElement;
+      const links = [...nav.querySelectorAll("a")].map(link => link.getBoundingClientRect());
+      return {
+        rows: new Set(links.map(box => box.top)).size, outside: links.filter(box => box.left < 0 || box.right > root.clientWidth).length,
+        overflow: root.scrollWidth - root.clientWidth, menuOverflow: nav.scrollWidth - nav.clientWidth,
+        mainTop: document.querySelector("main")!.getBoundingClientRect().top,
+      };
+    });
+    let initial;
+    try {
+      await page.goto(path, { waitUntil: "commit" });
+      await expect.poll(() => waiting).toBe(true);
+      await expect(menu.getByRole("link")).toHaveText(["Dashboard", "Strategy", "Backtest", "Engine", "Portfolio", "Trades", "Market", "Status"]);
+      await expect(menu.locator("a").first()).toHaveCSS("font-size", "21px");
+      // WebKit can defer document.fonts.ready until the pending scripts finish.
+      await page.evaluate(() => document.fonts.load(`700 21px ${getComputedStyle(document.body).fontFamily}`, "Dashboard"));
+      initial = await layout();
+      expect(initial).toMatchObject({ rows: 4, outside: 0, overflow: 0, menuOverflow: 0 });
+    } finally {
+      scripts.resolve();
+    }
+    await page.waitForLoadState("load");
+    await page.evaluate(() => document.fonts.ready);
+    expect(await layout()).toEqual(initial);
+  });
+}
+
+test("Strategy keeps both SMA200 conditions inside their cards when text is enlarged", async ({ page }) => {
+  await page.goto("/strategy");
+  const rules = page.locator(".strategy-rules :is(.reference-buy, .reference-sell) dd");
+  await expect(rules).toHaveText(["QQQ 종가 > SMA200 × (1 + 매수 완충 폭)", "QQQ 종가 < SMA200 × (1 − 매도 완충 폭)"]);
+  await page.evaluate(() => document.fonts.ready);
+  for (const summary of await page.locator(".strategy-details summary").all()) await summary.click();
+  for (const [width, size] of [[320, 32], [360, 32], [390, 32], [621, 32], [1041, 32], [320, 24], [320, 16]]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(size => { document.documentElement.style.fontSize = `${size}px`; }, size);
+    const layout = await rules.evaluateAll(elements => {
+      const root = document.documentElement;
+      // A formula can cross its card's padding without making the whole page scroll.
+      const outside = elements.filter(element => {
+        const box = element.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const rects = [...range.getClientRects()];
+        return !box.width || !box.height || !rects.length || rects.some(rect => rect.left < box.left - .5 || rect.right > box.right + .5 ||
+          rect.top < box.top - .5 || rect.bottom > box.bottom + .5);
+      });
+      const containers = document.querySelectorAll(".strategy-guide, .strategy-guide .panel, .strategy-guide .table-scroll");
+      const overflowing = [...containers].filter(node => node.scrollWidth > node.clientWidth + 1);
+      return {
+        count: elements.length, overflow: root.scrollWidth - root.clientWidth, outside: outside.map(element => element.textContent),
+        overflowing: overflowing.map(node => node.className),
+      };
+    });
+    expect(layout, `Strategy at ${width}px with ${size}px text`).toEqual({ count: 2, overflow: 0, outside: [], overflowing: [] });
+  }
 });
 
 test("mobile header links fit with enlarged text", async ({ page }) => {
@@ -343,10 +585,11 @@ for (const width of [1440, 768, 390, 320]) {
   });
 }
 
-test("mobile navigation, summary and chart shortcuts work without engine data", async ({ page }) => {
+test("mobile navigation, summary and chart shortcuts work without engine data", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/");
-  await page.keyboard.press("Tab");
+  // macOS WebKit includes links in keyboard navigation with Option+Tab.
+  await page.keyboard.press(browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab");
   await expect(page.getByRole("link", { name: "본문 바로가기" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
